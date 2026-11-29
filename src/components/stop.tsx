@@ -11,7 +11,7 @@ export function problem(e: unknown): string {
   if (e.status === 403) return "只有超级管理员可以从页面部署。";
   if (e.code === "busy") return "已经有一个部署在进行：一次只能一个。";
   if (e.code === "offline") return "部署电脑不在线，这次没有发起。";
-  if (e.code === "production_off") return "正式站还不能从页面部署（要等正式站切换，S74.9）。";
+  if (e.code === "production_off") return "正式站从页面部署还没有打开（部署监控的 OPS_PRODUCTION_DEPLOYS）。";
   if (e.code === "confirm") return "请输入「正式站」确认。";
   if (e.code === "not_stoppable") return "这次部署已经结束，或者部署电脑上没有可以停止的进程。";
   return e.message;

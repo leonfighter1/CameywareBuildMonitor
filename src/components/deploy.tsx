@@ -21,8 +21,9 @@ import { IconGitCommit, IconPlayerStop, IconRocket, IconSearch, IconTerminal2 } 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, ops } from "@/lib/api";
+import { planOf, productionNext, type PlanRow } from "@/lib/plan";
 import type { Deploying, Env, Head, Job, JobsPage, JobState } from "@/lib/types";
-import { ago, ENV_NAMES, JOB_WORDS, PART_NAMES, partName, partValue, span, when } from "@/lib/words";
+import { ago, ENV_NAMES, JOB_WORDS, partName, partValue, span, when } from "@/lib/words";
 import { JobBadge, ToneBadge } from "./bits";
 import { problem, StopButton } from "./stop";
 
@@ -30,7 +31,7 @@ import { problem, StopButton } from "./stop";
  * Deploys from the page (禄命秘解's tech plan S83, the owner, 2026-11-27: 「增加从页面deploy的功能。而不是每次都要从VS里
  * deploy」): the superadmin asks here, the runner on the deploying computer (CameywareServer's runner/) takes the job
  * and deploys each repository's commits, never the folders being edited; its output comes back as it goes. One at a
- * time; production waits for its cut-over (S74.9).
+ * time; production (S88) takes the preview's images, typed 正式站.
  */
 
 const STATES: readonly JobState[] = ["queued", "running", "done", "failed", "cancelled"];
@@ -41,7 +42,7 @@ const jobQuery = (id: string) => ops<Job>(`/jobs/${id}?tail=300`);
 function whyNot(env: Env, d: Deploying): string | undefined {
   if (!d.deploys.allowed) return "只有超级管理员可以从页面部署；网站管理员可以查看。";
   if (env === "production" && !d.deploys.production)
-    return "正式站要等正式站切换（S74.9）以后才能从页面部署；现在只能部署预览站。";
+    return "正式站从页面部署还没有打开（部署监控的 OPS_PRODUCTION_DEPLOYS）；现在只能部署预览站。";
   if (!d.online)
     return "部署电脑不在线。在部署电脑上运行一次 npm run runner:install（C:\\CameywareCorpApps\\server），以后每次登录它会自己启动。";
   if (d.job) return `${ENV_NAMES[d.job.env]}的部署正在进行：一次只能一个。`;
@@ -122,25 +123,6 @@ function Output({ lines }: { lines: string[] }) {
       </Text>
     </ScrollArea.Autosize>
   );
-}
-
-/** A part in the plan (S84): what runs, what a deploy would make it, whether that moves. */
-interface PlanRow {
-  key: string;
-  running?: string;
-  next: string;
-  changed: boolean;
-}
-
-/** The preview's parts: what runs (its deployed.json) against the runner's values at the commits. */
-function planOf(deployed?: Record<string, string>, parts?: Record<string, string>): PlanRow[] {
-  if (!parts) return [];
-  return PART_NAMES.filter(([k]) => parts[k]).map(([k]) => ({
-    key: k,
-    running: deployed?.[k],
-    next: parts[k]!,
-    changed: deployed?.[k] !== parts[k],
-  }));
 }
 
 /**
@@ -313,6 +295,7 @@ export function DeployPanel({
   now,
   going = false,
   deployed,
+  from,
 }: {
   env: Env;
   d: Deploying;
@@ -320,14 +303,18 @@ export function DeployPanel({
   going?: boolean;
   /** What each part runs in [env] now (S84). */
   deployed?: Record<string, string>;
+  /** Production's (S88): what each part runs on the preview, the images a production deploy takes. */
+  from?: Record<string, string>;
 }) {
   const qc = useQueryClient();
   const [asking, ask] = useDisclosure(false);
   const [typed, setTyped] = useState("");
   const [mine, setMine] = useState<string>();
   const r = d.runner;
-  // The preview's plan (S84): the parts that moved are ticked again whenever which ones moved changes.
-  const rows = env === "preview" ? planOf(deployed, r?.parts) : [];
+  const production = env === "production";
+  // The plan (S84; production's, S88: the preview's images): the parts that moved are ticked again whenever which ones
+  // moved changes.
+  const rows = planOf(deployed, production ? productionNext(from) : r?.parts);
   const moved = rows
     .filter((p) => p.changed)
     .map((p) => p.key)
@@ -357,7 +344,9 @@ export function DeployPanel({
     (rows.length > 0 && picked.length === 0
       ? moved
         ? "至少勾选一项要部署的部分。"
-        : "每个部分都和预览站上运行的一样；要重新部署哪个，就勾上它。"
+        : production
+          ? "正式站的每个部分都和预览站上运行的一样；要重新部署哪个，就勾上它。"
+          : "每个部分都和预览站上运行的一样；要重新部署哪个，就勾上它。"
       : undefined);
   const shown = d.job?.env === env ? d.job.id : mine;
   return (
@@ -410,7 +399,11 @@ export function DeployPanel({
                 <Grid.Col span={{ base: 12, md: 7 }}>
                   <Heading
                     title="要部署的部分"
-                    line="有更新的默认勾上；不变的勾上会重新部署（版本不变，重新发送并重启）。"
+                    line={
+                      production
+                        ? "左边是正式站现在运行的版本，右边是预览站上的版本。有更新的默认勾上；不变的勾上会用同一个镜像重新启动。"
+                        : "有更新的默认勾上；不变的勾上会重新部署（版本不变，重新发送并重启）。"
+                    }
                   />
                   <Plan rows={rows} chosen={chosen} {...(d.deploys.allowed && { onChoose: choose })} />
                 </Grid.Col>
@@ -432,11 +425,13 @@ export function DeployPanel({
         <Modal opened={asking} onClose={ask.close} title={`部署到${ENV_NAMES[env]}？`} size="lg">
           <Stack gap="md">
             <Text size="sm">
-              部署电脑 {r?.machine} 会构建并部署
-              {rows.length > 0
-                ? `下面这 ${picked.length} 项，其余的保持现在运行的版本`
-                : "各仓库已经提交的版本"}
-              。
+              {production
+                ? `部署电脑 ${r?.machine ?? ""} 会先备份正式站的整个数据库，再让下面这 ${picked.length} 项换上预览站跑过的镜像（不重新构建），其余的保持现在运行的版本。`
+                : `部署电脑 ${r?.machine ?? ""} 会构建并部署${
+                    rows.length > 0
+                      ? `下面这 ${picked.length} 项，其余的保持现在运行的版本`
+                      : "各仓库已经提交的版本"
+                  }。`}
             </Text>
             {rows.length > 0 ? (
               <Stack gap={6} data-testid="deploy-parts">

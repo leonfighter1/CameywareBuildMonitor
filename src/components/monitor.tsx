@@ -112,6 +112,7 @@ function EnvTab({ env, overview, now }: { env: Env; overview: Overview; now: num
         now={now}
         going={!!running?.deploy?.open}
         deployed={overview.envs[env].deployed}
+        {...(env === "production" && { from: overview.envs.preview.deployed })}
       />
       {running && <RunCard run={running} now={now} estimate={estimate} overlap={overlap} canStop={canStop} />}
       <Title order={2} fz={18}>

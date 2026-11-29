@@ -193,7 +193,7 @@ export interface Deploying {
   online: boolean;
   runner?: Runner;
   job: Job | null;
-  /** allowed: the superadmin; production: on after its cut-over (S74.9). */
+  /** allowed: the superadmin; production: the monitor's OPS_PRODUCTION_DEPLOYS (on since S88). */
   deploys: { allowed: boolean; production: boolean };
 }
 

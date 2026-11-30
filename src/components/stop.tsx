@@ -14,6 +14,7 @@ export function problem(e: unknown): string {
   if (e.code === "production_off") return "正式站从页面部署还没有打开（部署监控的 OPS_PRODUCTION_DEPLOYS）。";
   if (e.code === "confirm") return "请输入「正式站」确认。";
   if (e.code === "not_stoppable") return "这次部署已经结束，或者部署电脑上没有可以停止的进程。";
+  if (e.code === "runner_online") return "部署电脑已经在线，不用唤醒。";
   return e.message;
 }
 

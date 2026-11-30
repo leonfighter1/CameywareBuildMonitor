@@ -17,12 +17,20 @@ import {
   Title,
 } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
-import { IconGitCommit, IconPlayerStop, IconRocket, IconSearch, IconTerminal2 } from "@tabler/icons-react";
+import {
+  IconGitCommit,
+  IconPlayerStop,
+  IconPower,
+  IconRocket,
+  IconSearch,
+  IconTerminal2,
+} from "@tabler/icons-react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, ops } from "@/lib/api";
 import { planOf, productionNext, type PlanRow } from "@/lib/plan";
-import type { Deploying, Env, Head, Job, JobsPage, JobState } from "@/lib/types";
+import type { Deploying, Env, Head, Job, JobsPage, JobState, Overview } from "@/lib/types";
+import { wakeOf } from "@/lib/wake";
 import { ago, ENV_NAMES, JOB_WORDS, partName, partValue, span, when } from "@/lib/words";
 import { JobBadge, ToneBadge } from "./bits";
 import { problem, StopButton } from "./stop";
@@ -44,7 +52,7 @@ function whyNot(env: Env, d: Deploying): string | undefined {
   if (env === "production" && !d.deploys.production)
     return "正式站从页面部署还没有打开（部署监控的 OPS_PRODUCTION_DEPLOYS）；现在只能部署预览站。";
   if (!d.online)
-    return "部署电脑不在线。在部署电脑上运行一次 npm run runner:install（C:\\CameywareCorpApps\\server），以后每次登录它会自己启动。";
+    return "部署电脑不在线：按「唤醒部署电脑」，它会重新启动 runner（那台电脑要开着）。还没装过 runner 的电脑，在上面运行一次 npm run runner:install（C:\\CameywareCorpApps\\server），以后每次登录它会自己启动。";
   if (d.job) return `${ENV_NAMES[d.job.env]}的部署正在进行：一次只能一个。`;
   return undefined;
 }
@@ -216,6 +224,58 @@ function Heading({ title, line }: { title: string; line: string }) {
   );
 }
 
+const WAKE_COLOUR = {
+  asked: "var(--t-text-secondary)",
+  restarted: "var(--t-text-secondary)",
+  silent: "var(--t-warning)",
+  failed: "var(--t-danger)",
+} as const;
+
+/**
+ * 唤醒部署电脑 (禄命秘解's tech plan WP92.8; the owner, 2026-11-30: 「一个按钮就行」): while the runner is offline, those who
+ * may deploy ask the watcher on its computer to restart it (its answer arrives within a minute or so); the last wake's
+ * state below, in words, for everyone looking.
+ */
+function Wake({ d, now }: { d: Deploying; now: number }) {
+  const qc = useQueryClient();
+  const ask = useMutation({
+    mutationFn: () => ops<Partial<Deploying>>("/runner/wake", {}),
+    onSuccess: (state) => {
+      // Shown at once from its answer (the runner's state), then read again.
+      qc.setQueryData<Overview>(["overview"], (o) => o && { ...o, ...state });
+      void qc.invalidateQueries({ queryKey: ["overview"] });
+    },
+  });
+  const wake = wakeOf(d, now);
+  return (
+    <Stack gap={4} align="flex-start" data-testid="wake">
+      {d.deploys.allowed && (
+        <Button
+          size="xs"
+          variant="light"
+          leftSection={<IconPower size={14} />}
+          loading={ask.isPending}
+          disabled={wake?.pending}
+          onClick={() => ask.mutate()}
+          data-testid="wake-ask"
+        >
+          唤醒部署电脑
+        </Button>
+      )}
+      {wake && (
+        <Text size="xs" c={WAKE_COLOUR[wake.state]} role="status" data-testid="wake-state">
+          {wake.line}
+        </Text>
+      )}
+      {ask.error && (
+        <Text size="xs" c="var(--t-danger)" role="alert">
+          {problem(ask.error)}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
 /** How long a job took (or has taken), from when its runner took it. */
 const took = (j: Job, now: number) =>
   span((j.ended ? Date.parse(j.ended) : now) - Date.parse(j.started ?? j.requested));
@@ -370,6 +430,7 @@ export function DeployPanel({
                   </Text>
                 )}
               </Group>
+              {!d.online && <Wake d={d} now={now} />}
             </Stack>
             <Stack gap={4} align="flex-end" maw={380}>
               <Button

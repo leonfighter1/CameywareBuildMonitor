@@ -188,10 +188,25 @@ export interface Job {
   output?: string[];
 }
 
+/**
+ * 唤醒部署电脑 (WP92.8, its src/jobs.ts): the last wake asked for; the watcher on the runner's computer restarted the
+ * runner's task (did restarted) or couldn't (failed, and why).
+ */
+export interface Wake {
+  requested_at: string;
+  by: string;
+  handled_at?: string;
+  did?: "restarted" | "failed";
+  detail?: string;
+}
+
 /** The runner and the job going on (/runner, and on /overview); what this caller may ask for. */
 export interface Deploying {
   online: boolean;
   runner?: Runner;
+  /** When the watcher on the runner's computer last said that computer is up (WP92.8: every minute). */
+  watch_seen_at?: string;
+  wake?: Wake;
   job: Job | null;
   /** allowed: the superadmin; production: the monitor's OPS_PRODUCTION_DEPLOYS (on since S88). */
   deploys: { allowed: boolean; production: boolean };

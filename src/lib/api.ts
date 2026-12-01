@@ -114,11 +114,19 @@ function refresh(): Promise<boolean> {
  * GET /ops/v1[path] as the signed-in reader, or POST it when there's a [body] (a deploy asked for or stopped: S83); an
  * ended session signs out.
  */
-export async function ops<T>(path: string, body?: unknown): Promise<T> {
+export const ops = <T>(path: string, body?: unknown) => asked<T>(`/ops/v1${path}`, body);
+
+/**
+ * GET /auth/v1[path] as the signed-in reader, or POST it with a [body]: the deploying computers' keys (禄命秘解 S92
+ * WP92.10, auth's /devices), which the page approves for the superadmin.
+ */
+export const authAsk = <T>(path: string, body?: unknown) => asked<T>(`/auth/v1${path}`, body);
+
+async function asked<T>(path: string, body?: unknown): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const t = session.get();
     if (!t) throw new ApiError(401, "signed out");
-    const res = await fetch(`${root()}/ops/v1${path}`, {
+    const res = await fetch(`${root()}${path}`, {
       headers: {
         authorization: `Bearer ${t.access_token}`,
         ...(body !== undefined && { "content-type": "application/json" }),

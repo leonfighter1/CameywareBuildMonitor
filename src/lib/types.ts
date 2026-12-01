@@ -200,6 +200,18 @@ export interface Wake {
   detail?: string;
 }
 
+/**
+ * A deploying computer's key (禄命秘解 S92 WP92.10, auth's GET /auth/v1/devices): when it last asked for a new deploy
+ * session (its own ended), and until when the superadmin's approval lasts.
+ */
+export interface Device {
+  id: string;
+  name: string;
+  created_at: string;
+  asked_at?: string;
+  approved_until?: string;
+}
+
 /** The runner and the job going on (/runner, and on /overview); what this caller may ask for. */
 export interface Deploying {
   online: boolean;

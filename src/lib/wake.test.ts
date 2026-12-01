@@ -32,14 +32,51 @@ describe("the wake", () => {
     });
     // Never heard since the monitor started: counted from the ask.
     expect(wakeOf({ online: false, runner, wake }, at(asked, WATCH_SILENT_MS))?.state).toBe("asked");
+    // Silent: the button may be pressed again (WP92.10: it approves the computer's key too).
     expect(wakeOf({ online: false, runner, wake }, at(asked, WATCH_SILENT_MS + 1_000))).toMatchObject({
       state: "silent",
-      pending: true,
+      pending: false,
     });
     // Heard last long before the ask: silent at once.
     expect(
       wakeOf({ online: false, runner, wake, watch_seen_at: "2026-11-30T09:05:00Z" }, at(asked, 1_000))?.line,
-    ).toMatch(/^部署电脑没有消息：可能关机、睡眠或断网，也可能它的部署登录失效.*npm run deploy:login/);
+    ).toMatch(
+      /^部署电脑没有消息：可能关机、睡眠或断网；如果它的部署登录失效、又没有设备钥匙.*npm run deploy:login/,
+    );
+  });
+
+  // 禄命秘解 S92 WP92.10: the deploy session ended, the computer's key asks every minute; the button approves it.
+  it("says the computer's key asks to sign in again, then that it is approved, before any wake", () => {
+    const wake = { requested_at: asked, by: "boss" };
+    const askedAt = "2026-11-30T09:12:00Z";
+    expect(wakeOf({ online: false, runner, wake }, at(askedAt, 30_000), { asked_at: askedAt })).toEqual({
+      state: "relogin",
+      line: `部署电脑的部署登录失效了（${when(askedAt)} 来申请过）：按「唤醒部署电脑」批准它重新登录。`,
+      pending: false,
+    });
+    // Without a wake asked too.
+    expect(wakeOf({ online: false, runner }, at(askedAt), { asked_at: askedAt })?.state).toBe("relogin");
+    // Its asking long past: the wake's words again.
+    expect(
+      wakeOf({ online: false, runner, wake }, at(askedAt, WATCH_SILENT_MS + 1_000), { asked_at: askedAt })
+        ?.state,
+    ).toBe("silent");
+    const until = "2026-11-30T09:22:00Z";
+    expect(
+      wakeOf({ online: false, runner, wake }, at(askedAt, 1_000), {
+        asked_at: askedAt,
+        approved_until: until,
+      }),
+    ).toEqual({
+      state: "approved",
+      line: `已批准部署电脑重新登录（${when(until)} 前有效），它一分钟内会来取，然后上线。`,
+      pending: true,
+    });
+    // An approval run out, or the runner back: nothing of it.
+    expect(wakeOf({ online: false, runner }, at(until, 1_000), { approved_until: until })).toBeUndefined();
+    expect(
+      wakeOf({ online: true, runner }, at(askedAt), { asked_at: askedAt, approved_until: until }),
+    ).toBeUndefined();
   });
 
   it("says the runner restarted, or why not, and lets the button be pressed again", () => {

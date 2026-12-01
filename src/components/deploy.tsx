@@ -27,9 +27,9 @@ import {
 } from "@tabler/icons-react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, ops } from "@/lib/api";
+import { ApiError, authAsk, ops } from "@/lib/api";
 import { planOf, productionNext, type PlanRow } from "@/lib/plan";
-import type { Deploying, Env, Head, Job, JobsPage, JobState, Overview } from "@/lib/types";
+import type { Deploying, Device, Env, Head, Job, JobsPage, JobState, Overview } from "@/lib/types";
 import { wakeOf } from "@/lib/wake";
 import { ago, ENV_NAMES, JOB_WORDS, partName, partValue, span, when } from "@/lib/words";
 import { JobBadge, ToneBadge } from "./bits";
@@ -227,26 +227,44 @@ function Heading({ title, line }: { title: string; line: string }) {
 const WAKE_COLOUR = {
   asked: "var(--t-text-secondary)",
   restarted: "var(--t-text-secondary)",
+  approved: "var(--t-text-secondary)",
   silent: "var(--t-warning)",
+  relogin: "var(--t-warning)",
   failed: "var(--t-danger)",
 } as const;
 
 /**
  * 唤醒部署电脑 (禄命秘解's tech plan WP92.8; the owner, 2026-11-30: 「一个按钮就行」): while the runner is offline, those who
  * may deploy ask the watcher on its computer to restart it (its answer arrives within a minute or so); the last wake's
- * state below, in words, for everyone looking.
+ * state below, in words, for everyone looking. Since WP92.10 (the owner, 2026-12-01: 「唤醒不能通过监控系统去运行command
+ * 嘛， 还要手动？」) the same press approves that computer's key (auth's devices, the superadmin's): a computer whose
+ * deploy session has ended signs in again with it within a minute, no terminal needed.
  */
 function Wake({ d, now }: { d: Deploying; now: number }) {
   const qc = useQueryClient();
+  // The runner's computer's key, read while it is offline (its asking shows here); none where auth has none.
+  const devices = useQuery({
+    queryKey: ["devices"],
+    queryFn: () => authAsk<{ items: Device[] }>("/devices"),
+    enabled: d.deploys.allowed,
+    refetchInterval: 15_000,
+    retry: false,
+  });
+  const items = devices.data?.items ?? [];
+  const device = items.find((x) => x.name === d.runner?.machine) ?? items[0];
   const ask = useMutation({
-    mutationFn: () => ops<Partial<Deploying>>("/runner/wake", {}),
+    mutationFn: async () => {
+      if (device) await authAsk(`/devices/${device.id}/approve`, {});
+      return ops<Partial<Deploying>>("/runner/wake", {});
+    },
     onSuccess: (state) => {
       // Shown at once from its answer (the runner's state), then read again.
       qc.setQueryData<Overview>(["overview"], (o) => o && { ...o, ...state });
       void qc.invalidateQueries({ queryKey: ["overview"] });
+      void qc.invalidateQueries({ queryKey: ["devices"] });
     },
   });
-  const wake = wakeOf(d, now);
+  const wake = wakeOf(d, now, device);
   return (
     <Stack gap={4} align="flex-start" data-testid="wake">
       {d.deploys.allowed && (

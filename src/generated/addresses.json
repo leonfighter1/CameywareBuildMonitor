@@ -8,10 +8,11 @@
     "previewApi": "https://preview.cameyware.com/api",
     "cmsPreview": "https://preview.cameyware.com/website/cms/preview",
     "cmsPath": "/website/cms",
+    "authPath": "/auth",
+    "websitePath": "/website/cameyware",
     "server": "https://api.cameyware.com",
     "ssh": "ssh.cameyware.com",
-    "ops": "https://preview.cameyware.com/ops/",
-    "api": "https://api.cameyware.com/lumingmijie"
+    "ops": "https://preview.cameyware.com/ops/"
   },
   "local": {
     "host": "127.0.0.1",

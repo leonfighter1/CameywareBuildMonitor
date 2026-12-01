@@ -39,7 +39,7 @@ describe("the wake", () => {
     // Heard last long before the ask: silent at once.
     expect(
       wakeOf({ online: false, runner, wake, watch_seen_at: "2026-11-30T09:05:00Z" }, at(asked, 1_000))?.line,
-    ).toMatch(/^部署电脑本身不在线（关机、睡眠或断网）/);
+    ).toMatch(/^部署电脑没有消息：可能关机、睡眠或断网，也可能它的部署登录失效.*npm run deploy:login/);
   });
 
   it("says the runner restarted, or why not, and lets the button be pressed again", () => {

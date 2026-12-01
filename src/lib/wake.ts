@@ -7,7 +7,10 @@
 import type { Deploying } from "./types";
 import { when } from "./words";
 
-/** A watcher silent longer than this (it asks every minute): its computer itself is off, asleep or offline. */
+/**
+ * A watcher silent longer than this (it asks every minute): its computer is off, asleep or offline, or its deploy session
+ * is gone (revoked or expired: the watcher can't reach the monitor either).
+ */
 export const WATCH_SILENT_MS = 3 * 60_000;
 
 export type WakeState = "asked" | "silent" | "restarted" | "failed";
@@ -42,7 +45,7 @@ export function wakeOf(
   return now - heard > WATCH_SILENT_MS
     ? {
         state: "silent",
-        line: "部署电脑本身不在线（关机、睡眠或断网），按钮叫不醒它，需要在那台电脑上开机或登录。",
+        line: "部署电脑没有消息：可能关机、睡眠或断网，也可能它的部署登录失效（在那台电脑的 CameywareServer 里运行 npm run deploy:login）。按钮叫不醒它。",
         pending: true,
       }
     : {

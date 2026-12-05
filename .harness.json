@@ -1,0 +1,8 @@
+{
+  "gates": [
+    { "name": "lint", "run": "npm run lint", "area": "monitor" },
+    { "name": "typecheck", "run": "npm run typecheck", "area": "monitor" },
+    { "name": "test", "run": "npm run test", "area": "monitor", "tests": "src/**/*.test.{ts,tsx}" },
+    { "name": "audit", "run": "npm audit --audit-level=high", "area": "monitor" }
+  ]
+}

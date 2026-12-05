@@ -5,7 +5,7 @@
  * (CameywareServer's runner/watch.ts) asks the monitor every minute, restarts the runner's task and says how that went.
  */
 import type { Deploying, Device } from "./types";
-import { when } from "./words";
+import { WORDS, type Words } from "./words";
 
 /**
  * A watcher silent longer than this (it asks every minute): its computer is off, asleep or offline, or its deploy session
@@ -25,35 +25,37 @@ export function wakeOf(
   d: Pick<Deploying, "online" | "runner" | "watch_seen_at" | "wake">,
   now: number,
   device?: Pick<Device, "asked_at" | "approved_until">,
+  w: Words = WORDS.zh,
 ): { state: WakeState; line: string; pending: boolean } | undefined {
   if (d.online) return undefined;
   // Its deploy session ended (禄命秘解 S92 WP92.10): its key asking (every minute), or approved and not yet taken.
   if (device?.approved_until && Date.parse(device.approved_until) > now)
     return {
       state: "approved",
-      line: `已批准部署电脑重新登录（${when(device.approved_until)} 前有效），它一分钟内会来取，然后上线。`,
+      line: w.wake.approved(w.when(device.approved_until)),
       pending: true,
     };
   if (device?.asked_at && now - Date.parse(device.asked_at) <= WATCH_SILENT_MS)
     return {
       state: "relogin",
-      line: `部署电脑的部署登录失效了（${when(device.asked_at)} 来申请过）：按「唤醒部署电脑」批准它重新登录。`,
+      line: w.wake.relogin(w.when(device.asked_at)),
       pending: false,
     };
-  const w = d.wake;
-  if (!w) return undefined;
-  const asked = Date.parse(w.requested_at);
+  const wake = d.wake;
+  if (!wake) return undefined;
+  const asked = Date.parse(wake.requested_at);
   if (d.runner && Date.parse(d.runner.seen) >= asked) return undefined;
-  if (w.handled_at)
-    return w.did === "restarted"
+  const handled = wake.handled_at;
+  if (handled)
+    return wake.did === "restarted"
       ? {
           state: "restarted",
-          line: `部署电脑已重启 runner（${when(w.handled_at)}），稍等它上线。`,
+          line: w.wake.restarted(w.when(handled)),
           pending: false,
         }
       : {
           state: "failed",
-          line: `部署电脑没能重启 runner（${when(w.handled_at)}）：${w.detail ?? "没有说原因"}`,
+          line: w.wake.failed(w.when(handled), wake.detail),
           pending: false,
         };
   // The watcher's last word; never heard since the monitor started: counted from the ask. Silent, the button may be
@@ -62,12 +64,12 @@ export function wakeOf(
   return now - heard > WATCH_SILENT_MS
     ? {
         state: "silent",
-        line: "部署电脑没有消息：可能关机、睡眠或断网；如果它的部署登录失效、又没有设备钥匙，要在那台电脑的 CameywareServer 里运行 npm run deploy:login。",
+        line: w.wake.silent,
         pending: false,
       }
     : {
         state: "asked",
-        line: `已请求唤醒（${when(w.requested_at)}），等部署电脑响应…`,
+        line: w.wake.asked(w.when(wake.requested_at)),
         pending: true,
       };
 }

@@ -1,6 +1,7 @@
 "use client";
 import { Checkbox, Group, SimpleGrid, Stack } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useWords } from "./lang";
 
 /**
  * 全选 with its count (已选 n/m): ticks or clears all of [keys], half ticked when some are; [onChoose] (none: read only)
@@ -10,20 +11,19 @@ export function AllBox({
   keys,
   chosen,
   onChoose,
-  all = "全选",
   testId,
 }: {
   keys: readonly string[];
   chosen: ReadonlySet<string>;
   onChoose?: ((keys: string[]) => void) | undefined;
-  all?: string;
   testId: string;
 }) {
+  const w = useWords();
   const ticked = keys.filter((k) => chosen.has(k));
   const every = keys.length > 0 && ticked.length === keys.length;
   return (
     <Checkbox
-      label={`${all}（已选 ${ticked.length}/${keys.length}）`}
+      label={w.selectAll(ticked.length, keys.length)}
       checked={every}
       indeterminate={ticked.length > 0 && !every}
       disabled={!onChoose}
@@ -46,7 +46,6 @@ export function TickGrid<T>({
   label,
   chosen,
   onChoose,
-  all = "全选",
   extra,
   head = true,
   boxed = false,
@@ -59,8 +58,6 @@ export function TickGrid<T>({
   label: (item: T) => ReactNode;
   chosen: ReadonlySet<string>;
   onChoose?: (keys: string[]) => void;
-  /** 全选's words, before its count. */
-  all?: string;
   extra?: ReactNode;
   head?: boolean;
   boxed?: boolean;
@@ -74,7 +71,7 @@ export function TickGrid<T>({
     <Stack gap="sm" data-testid={testId}>
       {head && (
         <Group justify="space-between" wrap="wrap" gap="xs">
-          <AllBox keys={keys} chosen={chosen} onChoose={onChoose} all={all} testId={allTestId} />
+          <AllBox keys={keys} chosen={chosen} onChoose={onChoose} testId={allTestId} />
           {extra}
         </Group>
       )}

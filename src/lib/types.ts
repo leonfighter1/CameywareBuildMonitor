@@ -33,7 +33,7 @@ export interface Step {
   speed?: number;
   /** A local step's words (S80). */
   name?: string;
-  /** Its category (S86): a part (PART_NAMES' keys), health (健康检查) or prep (准备); none for the rest. */
+  /** Its category (S86): a part (PART_KEYS), health (健康检查) or prep (准备); none for the rest. */
   part?: string;
 }
 
@@ -86,7 +86,7 @@ export interface Agent {
 export interface Overview extends Deploying {
   agent: Agent;
   /** [estimate]: the categories the deploy going on goes through, and their 通常 (S86). */
-  /** [deployed]: what each part runs now (S84: its groups' deployed.json; PART_NAMES' keys). */
+  /** [deployed]: what each part runs now (S84: its groups' deployed.json; PART_KEYS). */
   envs: Record<
     Env,
     {

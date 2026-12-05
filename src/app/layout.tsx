@@ -8,14 +8,14 @@ import type { ReactNode } from "react";
 import { Providers } from "@/components/providers";
 import { BASE } from "@/lib/base";
 
+// The tab's title is the page's language's (LangProvider).
 export const metadata: Metadata = {
-  title: "部署监控 · Cameyware",
   robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="zh-Hans" {...mantineHtmlProps}>
+    <html lang="zh-CN" {...mantineHtmlProps}>
       <head>
         <ColorSchemeScript defaultColorScheme="auto" />
         <link rel="manifest" href={`${BASE}app.webmanifest`} crossOrigin="use-credentials" />

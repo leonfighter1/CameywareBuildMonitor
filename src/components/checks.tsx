@@ -22,12 +22,13 @@ import { ops } from "@/lib/api";
 import { areaProgressOf, checkProgressOf } from "@/lib/check-progress";
 import { useGlide } from "@/lib/glide";
 import type { AreaKey, AreaRun, Check, CheckAreas, CheckState, Job, Overview } from "@/lib/types";
-import { ago, AREA_WORDS, span, when } from "@/lib/words";
+import { type Words, WORDS } from "@/lib/words";
 import { CheckBadge, JobBadge, ToneBadge } from "./bits";
 import { Commits, Heading, Output, Wake } from "./deploy";
+import { useWords } from "./lang";
 import { RecordsList } from "./records-list";
 import { Figure, OverallBar, StageRing } from "./run-card";
-import { problem, RUNNER_OLD, StopButton, type StopWords } from "./stop";
+import { problem, StopButton } from "./stop";
 import { AllBox, TickGrid } from "./tick-grid";
 
 /**
@@ -44,13 +45,6 @@ const CHECK_STATES: readonly CheckState[] = ["running", "passed", "failed", "sto
 const keyOf = (k: AreaKey) => `${k.repo}/${k.area}`;
 const activeJob = (j?: Job) => !!j && (j.state === "queued" || j.state === "running");
 
-const CHECK_STOP: StopWords = {
-  title: "停止这次检查？",
-  body: "部署电脑会马上结束这次检查的进程（测试和它们启动的程序）。正在运行的区记为已停止，还没开始的区记为未运行，之后可以重新运行。",
-  keep: "继续检查",
-  stop: "停止检查",
-};
-
 /** An area's colour once it ended (a state never by colour alone: its word is in the ring). */
 const AREA_TONE: Partial<Record<AreaRun["state"], string>> = {
   passed: "var(--t-success)",
@@ -59,19 +53,21 @@ const AREA_TONE: Partial<Record<AreaRun["state"], string>> = {
   not_run: "var(--t-text-muted)",
 };
 
-/** Why 运行检查 can't be pressed now, or undefined when it can. */
-export function whyNotCheck(o: Overview, a: CheckAreas, picked: number): string | undefined {
-  if (!a.allowed) return "只有超级管理员可以从页面运行检查；网站管理员可以查看。";
-  if (a.check) return "检查正在进行：进度在下面，可以在那里停止。一次只能一个。";
-  if (!o.online) return "部署电脑不在线：按「唤醒部署电脑」，它会重新启动 runner（那台电脑要开着）。";
-  if (o.runner && !o.runner.checks) return RUNNER_OLD;
-  if (o.job)
-    return o.job.kind === "check"
-      ? "检查已经发起，等部署电脑接手。"
-      : "部署正在进行：部署和检查一次只能一个。";
-  if (Object.values(o.envs).some((e) => e.running?.deploy?.open))
-    return "部署正在进行：部署和检查一次只能一个。";
-  if (picked === 0) return a.items.length ? "至少勾选一个要检查的区。" : "部署电脑还没有报告各仓库的区。";
+/** Why 运行检查 can't be pressed now, or undefined when it can; in [w]'s words (中文 unless given). */
+export function whyNotCheck(
+  o: Overview,
+  a: CheckAreas,
+  picked: number,
+  w: Words = WORDS.zh,
+): string | undefined {
+  const why = w.checks.why;
+  if (!a.allowed) return why.admin;
+  if (a.check) return why.going;
+  if (!o.online) return why.offline;
+  if (o.runner && !o.runner.checks) return w.problem.runnerOld;
+  if (o.job) return o.job.kind === "check" ? why.asked : why.deploying;
+  if (Object.values(o.envs).some((e) => e.running?.deploy?.open)) return why.deploying;
+  if (picked === 0) return a.items.length ? why.none : why.unreported;
   return undefined;
 }
 
@@ -116,13 +112,13 @@ export function confirmRepos(picked: ReadonlySet<string>, items: Areas, chosen: 
 }
 
 /** A repository's areas' last results, counted: 通过 2 · 已停止 1 · 还没运行过 1. */
-function lastOf(items: Areas) {
+function lastOf(items: Areas, w: Words) {
   const count = new Map<string, number>();
   for (const i of items) {
-    const w = i.last ? AREA_WORDS[i.last.state] : "还没运行过";
-    count.set(w, (count.get(w) ?? 0) + 1);
+    const said = i.last ? w.area[i.last.state] : w.checks.neverRun;
+    count.set(said, (count.get(said) ?? 0) + 1);
   }
-  return [...count].map(([w, n]) => `${w} ${n}`).join(" · ");
+  return [...count].map(([said, n]) => `${said} ${n}`).join(" · ");
 }
 
 /** Step ① of the 检查 card: the repositories to show, each with its count of areas, or 全部; then 确定 (when it changes). */
@@ -139,6 +135,7 @@ function RepoPick({
   shown?: readonly string[] | undefined;
   onConfirm: () => void;
 }) {
+  const w = useWords();
   const repos = byRepo(items);
   const every = repos.every((r) => picked.has(r.repo));
   const same = !!shown && shown.length === picked.size && shown.every((r) => picked.has(r));
@@ -149,17 +146,17 @@ function RepoPick({
         onChange={() => onPick(new Set(every ? [] : repos.map((r) => r.repo)))}
         data-testid="repos-all"
       >
-        全部 · {items.length} 个区
+        {w.checks.every(items.length)}
       </Chip>
       <Chip.Group multiple value={[...picked]} onChange={(v) => onPick(new Set(v))}>
         {repos.map((r) => (
           <Chip key={r.repo} value={r.repo} data-testid={`repo-${r.repo}`}>
-            {r.repo} · {r.items.length} 个区
+            {r.repo} · {w.checks.areas(r.items.length)}
           </Chip>
         ))}
       </Chip.Group>
       <Button size="xs" disabled={picked.size === 0 || same} onClick={onConfirm} data-testid="repos-ok">
-        确定
+        {w.checks.ok}
       </Button>
     </Group>
   );
@@ -187,6 +184,7 @@ export function RepoAreas({
   onChoose?: (repo: string, keys: string[]) => void;
   now: number;
 }) {
+  const w = useWords();
   return (
     <Accordion
       multiple
@@ -211,11 +209,11 @@ export function RepoAreas({
                         {repo}
                       </Text>
                       <Text size="xs" c="var(--t-text-muted)" className="cy-digits">
-                        {items.length} 个区
+                        {w.checks.areas(items.length)}
                       </Text>
                     </Group>
                     <Text size="xs" c="var(--t-text-secondary)" className="cy-digits">
-                      上次：{lastOf(items)}
+                      {w.checks.last(lastOf(items, w))}
                     </Text>
                   </Stack>
                 </Accordion.Control>
@@ -250,21 +248,22 @@ export function RepoAreas({
 }
 
 /** An area's test files and steps: 13 个测试文件 · 2 步. */
-const sizeOf = (files: number, steps: number) =>
-  [files > 0 && `${files} 个测试文件`, steps > 0 && `${steps} 步`].filter(Boolean).join(" · ") ||
-  "数量还不知道";
+const sizeOf = (files: number, steps: number, w: Words) =>
+  [files > 0 && w.checks.testFiles(files), steps > 0 && w.checks.steps(steps)].filter(Boolean).join(" · ") ||
+  w.checks.sizeUnknown;
 
 /**
  * An area to tick, in its card (2026-12-05: 「更加有序间隔明了」): its name with its last result at the line's end, then a
  * quieter line of its size, when, how long it took, how far a run that didn't pass got (each a piece that never breaks).
  */
 function AreaLabel({ item, now }: { item: Areas[number]; now: number }) {
+  const w = useWords();
   const last = item.last;
   const pieces = [
-    sizeOf(item.files, item.steps),
-    last && `${ago(last.at, now)}`,
-    last?.secs !== undefined && `用时 ${span(last.secs * 1000)}`,
-    last && last.state !== "passed" && last.files > 0 && `做完 ${last.files_done}/${last.files} 个文件`,
+    sizeOf(item.files, item.steps, w),
+    last && w.ago(last.at, now),
+    last?.secs !== undefined && w.took(w.span(last.secs * 1000)),
+    last && last.state !== "passed" && last.files > 0 && w.checks.filesDone(last.files_done, last.files),
   ].filter((x): x is string => !!x);
   return (
     <Stack gap={4} component="span">
@@ -273,7 +272,7 @@ function AreaLabel({ item, now }: { item: Areas[number]; now: number }) {
           {item.area}
         </Text>
         <span style={{ flexShrink: 0 }}>
-          {last ? <CheckBadge state={last.state} /> : <ToneBadge tone="muted">还没运行过</ToneBadge>}
+          {last ? <CheckBadge state={last.state} /> : <ToneBadge tone="muted">{w.checks.neverRun}</ToneBadge>}
         </span>
       </Group>
       <Text size="xs" c="var(--t-text-muted)" component="span" className="cy-digits">
@@ -290,6 +289,7 @@ function AreaLabel({ item, now }: { item: Areas[number]; now: number }) {
 
 /** A failing area's key lines, in place: the gate that failed, each failing file and its tests, the summary's lines. */
 function AreaFailure({ a }: { a: AreaRun }) {
+  const w = useWords();
   return (
     <Stack gap="xs" data-testid="check-failure">
       <Group gap="xs" wrap="wrap">
@@ -299,7 +299,7 @@ function AreaFailure({ a }: { a: AreaRun }) {
         </Text>
         {a.failed_gate && (
           <Text size="xs" c="var(--t-text-secondary)">
-            失败在 <span className="cy-mono">{a.failed_gate}</span>
+            {w.checks.failedAt} <span className="cy-mono">{a.failed_gate}</span>
           </Text>
         )}
       </Group>
@@ -342,6 +342,7 @@ export function goingOn(check: Check) {
  * area (its files done of all), then each failing area's key lines in place.
  */
 export function CheckBody({ check, now }: { check: Check; now: number }) {
+  const w = useWords();
   const live = check.state === "running";
   const p = checkProgressOf(check);
   const overall = useGlide(p.overall);
@@ -352,21 +353,21 @@ export function CheckBody({ check, now }: { check: Check; now: number }) {
       <OverallBar
         value={overall}
         live={live}
-        label="检查"
+        label={w.going.check}
         testId="check-overall"
         detail={
           <Text size="xs" c="var(--t-text-secondary)" className="cy-digits" data-testid="check-files">
-            {p.done}/{p.all} 个文件和步骤
+            {w.checks.progress(p.done, p.all)}
           </Text>
         }
       />
       <Group gap="xl" wrap="wrap">
-        <Figure name={live ? "已用时" : "总时长"} value={span(took)} />
-        {going?.what && <Figure name="正在" value={going.what} />}
+        <Figure name={live ? w.common.elapsed : w.common.total} value={w.span(took)} />
+        {going?.what && <Figure name={w.common.now} value={going.what} />}
       </Group>
       {going?.file && (
         <Text size="xs" c="var(--t-text-secondary)" className="cy-mono" style={{ overflowWrap: "anywhere" }}>
-          刚做完 {going.file}
+          {w.checks.justDone(going.file)}
         </Text>
       )}
       <SimpleGrid cols={{ base: 2, xs: 3, sm: 4, md: 6, lg: 8 }} spacing="sm" data-testid="check-areas">
@@ -385,12 +386,12 @@ export function CheckBody({ check, now }: { check: Check; now: number }) {
               share={ap.share}
               live={a.state === "running"}
               {...(tone && { tone })}
-              {...(a.state !== "running" && { middle: AREA_WORDS[a.state] })}
+              {...(a.state !== "running" && { middle: w.area[a.state] })}
               name={a.area}
               line={[
                 a.repo,
-                `${ap.done}/${ap.all}${a.estimate ? "（估计）" : ""}`,
-                secs !== undefined && span(secs),
+                `${ap.done}/${ap.all}${a.estimate ? w.checks.estimated : ""}`,
+                secs !== undefined && w.span(secs),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -410,12 +411,13 @@ export function CheckBody({ check, now }: { check: Check; now: number }) {
 
 /** Who ran a check from which computer, and the commits it checked. */
 function CheckFrom({ check }: { check: Check }) {
+  const w = useWords();
   return (
     <Text size="xs" c="var(--t-text-secondary)" style={{ overflowWrap: "anywhere" }} data-testid="check-from">
       {[
-        `${check.by} 在 ${check.machine.name} 上检查`,
+        w.checks.by(check.by, check.machine.name),
         ...(check.repos ?? []).map((r) => `${r.name} ${r.head.slice(0, 8)}`),
-        check.lost && "部署电脑太久没有消息，这次检查记为失败",
+        check.lost && w.checks.lost,
       ]
         .filter(Boolean)
         .join(" · ")}
@@ -435,6 +437,7 @@ function CheckCard({
   allowed: boolean;
   onHide?: () => void;
 }) {
+  const w = useWords();
   const qc = useQueryClient();
   const live = check.state === "running";
   return (
@@ -443,27 +446,27 @@ function CheckCard({
         <Group justify="space-between" wrap="wrap" gap="xs">
           <Group gap="xs">
             <Text fw={700} fz="lg">
-              检查
+              {w.going.check}
             </Text>
             <CheckBadge state={check.state} />
-            {check.stopping && <ToneBadge tone="warning">正在停止</ToneBadge>}
+            {check.stopping && <ToneBadge tone="warning">{w.common.stopping}</ToneBadge>}
           </Group>
           <Group gap="sm">
             <Text size="sm" c="var(--t-text-secondary)">
-              {when(check.started)} 开始
+              {w.started(w.when(check.started))}
             </Text>
             {live && allowed && (
               <StopButton
                 path={`/checks/${check.id}/stop`}
                 asked={!!check.stopping}
                 testId="check-stop"
-                words={CHECK_STOP}
+                kind="check"
                 onDone={() => void qc.invalidateQueries({ queryKey: ["check-areas"] })}
               />
             )}
             {!live && onHide && (
               <Button size="xs" variant="default" onClick={onHide}>
-                收起
+                {w.common.hide}
               </Button>
             )}
           </Group>
@@ -480,6 +483,7 @@ function CheckCard({
  * one (the runner refused it: another harness running there), its output saying why; 收起 once ended.
  */
 function CheckJob({ id, onHide }: { id: string; onHide: () => void }) {
+  const w = useWords();
   const q = useQuery({
     queryKey: ["job", id],
     queryFn: () => ops<Job>(`/jobs/${id}?tail=300`),
@@ -497,17 +501,17 @@ function CheckJob({ id, onHide }: { id: string; onHide: () => void }) {
       <Stack gap="sm">
         <Group justify="space-between" wrap="wrap" gap="xs">
           <Group gap="xs">
-            <Text fw={700}>从页面发起的检查</Text>
+            <Text fw={700}>{w.checks.job}</Text>
             <JobBadge state={job.state} />
           </Group>
           {!activeJob(job) && (
             <Button size="xs" variant="default" onClick={onHide}>
-              收起
+              {w.common.hide}
             </Button>
           )}
         </Group>
         <Text size="xs" c="var(--t-text-secondary)">
-          {`${job.by} 在 ${when(job.requested)} 发起 · ${(job.areas ?? []).map(keyOf).join("、")}`}
+          {`${w.askedBy(job.by, w.when(job.requested))} · ${w.list((job.areas ?? []).map(keyOf))}`}
         </Text>
         <Output lines={job.output ?? []} />
       </Stack>
@@ -517,6 +521,7 @@ function CheckJob({ id, onHide }: { id: string; onHide: () => void }) {
 
 /** A check in the records, on a line: its result and how far it got, when, how long, who; its areas on 区. */
 function CheckRow({ check, now }: { check: Check; now: number }) {
+  const w = useWords();
   const [open, toggle] = useDisclosure(false);
   const p = checkProgressOf(check);
   const took = (check.ended ? Date.parse(check.ended) : now) - Date.parse(check.started);
@@ -540,13 +545,13 @@ function CheckRow({ check, now }: { check: Check; now: number }) {
             {Math.round(p.overall)}%
           </Text>
           <Text size="sm" fw={600}>
-            {when(check.started)}
+            {w.when(check.started)}
           </Text>
           <Text size="xs" c="var(--t-text-secondary)" style={{ overflowWrap: "anywhere" }}>
             {[
-              `${check.ended ? "总时长" : "已用时"} ${span(took)}`,
+              (check.ended ? w.total : w.elapsed)(w.span(took)),
               `${check.by} · ${check.machine.name}`,
-              check.areas.map((a) => a.area).join("、"),
+              w.list(check.areas.map((a) => a.area)),
             ].join(" · ")}
           </Text>
         </Group>
@@ -558,7 +563,7 @@ function CheckRow({ check, now }: { check: Check; now: number }) {
           aria-expanded={open}
           data-testid="check-open"
         >
-          {open ? "收起" : `区 ${check.areas.length}`}
+          {open ? w.common.hide : w.checks.areasButton(check.areas.length)}
         </Button>
       </Group>
       {open && (
@@ -573,15 +578,16 @@ function CheckRow({ check, now }: { check: Check; now: number }) {
 
 /** The checks: in pages of 10, 20 or 50, by result with each one's count, searched (RecordsList); none deleted. */
 export function ChecksList({ now }: { now: number }) {
+  const w = useWords();
   return (
     <RecordsList<CheckState, Check>
       name="checks"
       path="/checks"
       states={CHECK_STATES}
-      words={AREA_WORDS}
-      placeholder="搜索区、仓库、文件、失败的测试、电脑或发起人"
-      none="还没有检查记录。"
-      nothing="没有符合条件的检查。"
+      words={w.area}
+      placeholder={w.checks.search}
+      none={w.checks.none}
+      nothing={w.checks.noMatch}
       refetch={(d) => (d?.items.some((c) => c.state === "running") ? 3_000 : 15_000)}
       perPages
     >
@@ -597,6 +603,7 @@ export function ChecksList({ now }: { now: number }) {
 
 /** The 检查 tab: the areas to tick and 运行检查, the check going on, the records. */
 export function ChecksTab({ overview, now }: { overview: Overview; now: number }) {
+  const w = useWords();
   const qc = useQueryClient();
   const [mine, setMine] = useState<string>();
   const [watched, setWatched] = useState<string>();
@@ -628,10 +635,10 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
       void qc.invalidateQueries({ queryKey: ["check-areas"] });
     },
   });
-  if (areas.error) return <Alert color="red">现在读不到检查的数据：{problem(areas.error)}</Alert>;
+  if (areas.error) return <Alert color="red">{w.checks.noData(problem(areas.error, w))}</Alert>;
   if (!a) return null;
   const picked = a.items.filter((i) => chosen.has(keyOf(i)));
-  const reason = whyNotCheck(overview, a, picked.length);
+  const reason = whyNotCheck(overview, a, picked.length, w);
   const r = overview.runner;
   const shown = going ?? (watched ? ended.data : undefined);
   return (
@@ -641,17 +648,17 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
           <Group justify="space-between" wrap="wrap" gap="sm" align="flex-start">
             <Stack gap={6}>
               <Title order={2} fz={18}>
-                检查
+                {w.checks.title}
               </Title>
               <Group gap="xs" wrap="wrap">
                 {overview.online ? (
-                  <ToneBadge tone="success">部署电脑在线</ToneBadge>
+                  <ToneBadge tone="success">{w.common.online}</ToneBadge>
                 ) : (
-                  <ToneBadge tone="warning">部署电脑不在线</ToneBadge>
+                  <ToneBadge tone="warning">{w.common.offline}</ToneBadge>
                 )}
                 {r && (
                   <Text size="xs" c="var(--t-text-secondary)">
-                    {r.machine} · {ago(r.seen, now)}上报
+                    {w.reported(r.machine, w.ago(r.seen, now))}
                   </Text>
                 )}
               </Group>
@@ -667,7 +674,7 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
                 }}
                 data-testid="check-ask"
               >
-                运行检查{picked.length > 0 ? `（${picked.length} 个区）` : ""}
+                {w.checks.run(picked.length)}
               </Button>
               {reason && (
                 <Text size="xs" ta="right" c="var(--t-text-secondary)" data-testid="check-why">
@@ -680,15 +687,12 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
             <Grid.Col span={{ base: 12, md: r ? 7 : 12 }}>
               {a.items.length === 0 ? (
                 <Text size="sm" c="var(--t-text-secondary)" data-testid="areas-none">
-                  还没有可以列出的区。
+                  {w.checks.noAreas}
                 </Text>
               ) : (
                 <Stack gap="xl">
                   <Box>
-                    <Heading
-                      title="① 选择仓库"
-                      line="先选要检查的仓库（可以选全部），按「确定」后在下面列出它们的区。"
-                    />
+                    <Heading title={w.checks.pick} line={w.checks.pickLine} />
                     <RepoPick
                       items={a.items}
                       picked={picking}
@@ -704,12 +708,8 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
                   </Box>
                   <Box>
                     <Heading
-                      title="② 勾选要检查的区"
-                      line={
-                        a.counted_at
-                          ? "每个区单独运行，一个接一个；进度按测试文件数算。没勾的区保留上次的结果。点仓库展开或收起。"
-                          : "部署电脑的 runner 还没有报告各区的测试文件数：下面只列出运行过的区。"
-                      }
+                      title={w.checks.tick}
+                      line={a.counted_at ? w.checks.tickLine : w.checks.uncounted}
                     />
                     {repos?.length ? (
                       <RepoAreas
@@ -728,7 +728,7 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
                       />
                     ) : (
                       <Text size="sm" c="var(--t-text-secondary)" data-testid="areas-wait">
-                        选好仓库、按「确定」后，这里列出它们的区。
+                        {w.checks.wait}
                       </Text>
                     )}
                   </Box>
@@ -737,7 +737,7 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
             </Grid.Col>
             {r && (
               <Grid.Col span={{ base: 12, md: 5 }}>
-                <Heading title="各仓库的提交" line="检查用各仓库已经提交的版本，没提交的改动不会带上。" />
+                <Heading title={w.common.commits} line={w.checks.commitsLine} />
                 <Commits
                   repos={repos?.length ? r.repos.filter((x) => repos.includes(x.name)) : r.repos}
                   now={now}
@@ -747,12 +747,9 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
             )}
           </Grid>
         </Stack>
-        <Modal opened={asking} onClose={ask.close} title="运行检查？" size="lg">
+        <Modal opened={asking} onClose={ask.close} title={w.checks.ask} size="lg">
           <Stack gap="md">
-            <Text size="sm">
-              部署电脑 {r?.machine ?? ""} 会用各仓库已经提交的版本，一个接一个运行下面这 {picked.length}{" "}
-              个区的检查。检查进行时不能部署。
-            </Text>
+            <Text size="sm">{w.checks.askLine(r?.machine ?? "", picked.length)}</Text>
             <Stack gap={6} data-testid="check-areas-asked">
               {picked.map((i) => (
                 <Group key={keyOf(i)} gap="xs" wrap="wrap">
@@ -761,18 +758,16 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
                     {i.repo} · {i.area}
                   </Text>
                   <Text size="xs" c="var(--t-text-secondary)">
-                    {sizeOf(i.files, i.steps)}
+                    {sizeOf(i.files, i.steps, w)}
                   </Text>
                 </Group>
               ))}
             </Stack>
-            {r?.repos.some((x) => x.changed > 0) && (
-              <Alert color="yellow">有还没提交的改动：这次检查不会带上它们。</Alert>
-            )}
-            {start.error && <Alert color="red">{problem(start.error)}</Alert>}
+            {r?.repos.some((x) => x.changed > 0) && <Alert color="yellow">{w.checks.uncommitted}</Alert>}
+            {start.error && <Alert color="red">{problem(start.error, w)}</Alert>}
             <Group justify="flex-end">
               <Button variant="default" onClick={ask.close}>
-                取消
+                {w.common.cancel}
               </Button>
               <Button
                 leftSection={<IconChecklist size={16} />}
@@ -780,7 +775,7 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
                 onClick={() => start.mutate(picked.map((i) => ({ repo: i.repo, area: i.area })))}
                 data-testid="check-start"
               >
-                开始检查
+                {w.checks.start}
               </Button>
             </Group>
           </Stack>
@@ -797,7 +792,7 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
       )}
       {!going && mine && <CheckJob id={mine} onHide={hideMine} />}
       <Title order={2} fz={18}>
-        检查记录
+        {w.checks.records}
       </Title>
       <ChecksList now={now} />
     </Stack>

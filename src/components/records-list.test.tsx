@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { CHECKS } from "@/lib/checks.fixtures";
 import type { Check, CheckState, Page } from "@/lib/types";
-import { AREA_WORDS } from "@/lib/words";
+import { WORDS } from "@/lib/words";
 import { render, textOf } from "../test/render";
 import { RecordsList } from "./records-list";
 
@@ -16,7 +16,7 @@ function list(page: Page<CheckState, Check>, perPages = false, seen?: (n: number
       name="checks"
       path="/checks"
       states={STATES}
-      words={AREA_WORDS}
+      words={WORDS.zh.area}
       placeholder="搜索"
       none="还没有检查记录。"
       nothing="没有符合条件的检查。"

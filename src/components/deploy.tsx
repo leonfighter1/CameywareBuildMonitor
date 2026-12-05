@@ -20,8 +20,9 @@ import { authAsk, ops } from "@/lib/api";
 import { planOf, productionNext, type PlanRow } from "@/lib/plan";
 import type { Deploying, Device, Env, Head, Job, JobState, Overview } from "@/lib/types";
 import { wakeOf } from "@/lib/wake";
-import { ago, ENV_NAMES, JOB_WORDS, partName, partValue, span, when } from "@/lib/words";
+import { partValue, type Words } from "@/lib/words";
 import { JobBadge, ToneBadge } from "./bits";
+import { useWords } from "./lang";
 import { RecordsList } from "./records-list";
 import { problem, StopButton } from "./stop";
 import { TickGrid } from "./tick-grid";
@@ -38,16 +39,12 @@ const active = (j: Pick<Job, "state">) => j.state === "queued" || j.state === "r
 const jobQuery = (id: string) => ops<Job>(`/jobs/${id}?tail=300`);
 
 /** Why the button can't be pressed now, or undefined when it can. */
-function whyNot(env: Env, d: Deploying): string | undefined {
-  if (!d.deploys.allowed) return "只有超级管理员可以从页面部署；网站管理员可以查看。";
-  if (env === "production" && !d.deploys.production)
-    return "正式站从页面部署还没有打开（部署监控的 OPS_PRODUCTION_DEPLOYS）；现在只能部署预览站。";
-  if (!d.online)
-    return "部署电脑不在线：按「唤醒部署电脑」，它会重新启动 runner（那台电脑要开着）。还没装过 runner 的电脑，在上面运行一次 npm run runner:install（C:\\CameywareCorpApps\\server），以后每次登录它会自己启动。";
-  if (d.job)
-    return d.job.env
-      ? `${ENV_NAMES[d.job.env]}的部署正在进行：一次只能一个。`
-      : "检查正在进行：部署和检查一次只能一个，等它结束或在「检查」页签停止它。";
+function whyNot(env: Env, d: Deploying, w: Words): string | undefined {
+  const why = w.deploy.why;
+  if (!d.deploys.allowed) return why.admin;
+  if (env === "production" && !d.deploys.production) return why.productionOff;
+  if (!d.online) return why.offline;
+  if (d.job) return d.job.env ? why.envBusy(d.job.env) : why.checkBusy;
   return undefined;
 }
 
@@ -56,6 +53,7 @@ function whyNot(env: Env, d: Deploying): string | undefined {
  * GitHub has it and what isn't committed (left out of the deploy).
  */
 export function Commits({ repos, now, live }: { repos: Head[]; now: number; live?: boolean }) {
+  const w = useWords();
   return (
     <Stack gap={8}>
       {repos.map((r) => (
@@ -71,16 +69,16 @@ export function Commits({ repos, now, live }: { repos: Head[]; now: number; live
               </Text>
               {live &&
                 (r.pushed ? (
-                  <ToneBadge tone="success">已推送</ToneBadge>
+                  <ToneBadge tone="success">{w.deploy.pushed}</ToneBadge>
                 ) : (
-                  <ToneBadge tone="muted">还没推送</ToneBadge>
+                  <ToneBadge tone="muted">{w.deploy.notPushed}</ToneBadge>
                 ))}
               {live && r.changed > 0 && (
-                <ToneBadge tone="warning">{r.changed} 个文件未提交，不会部署</ToneBadge>
+                <ToneBadge tone="warning">{w.deploy.uncommitted(r.changed)}</ToneBadge>
               )}
             </Group>
             <Text size="xs" c="var(--t-text-secondary)" lineClamp={1} title={r.subject}>
-              {ago(r.at, now)}提交 · {r.subject}
+              {w.committed(w.ago(r.at, now))} · {r.subject}
             </Text>
           </Stack>
         </Group>
@@ -91,6 +89,7 @@ export function Commits({ repos, now, live }: { repos: Head[]; now: number; live
 
 /** A deploy's output, its last lines as its runner told them; kept at the bottom as new ones come, unless scrolled up. */
 export function Output({ lines }: { lines: string[] }) {
+  const w = useWords();
   const viewport = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   useEffect(() => {
@@ -121,7 +120,7 @@ export function Output({ lines }: { lines: string[] }) {
         m={0}
         style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
       >
-        {lines.length ? lines.join("\n") : "还没有输出。"}
+        {lines.length ? lines.join("\n") : w.common.noOutput}
       </Text>
     </ScrollArea.Autosize>
   );
@@ -142,6 +141,7 @@ function Plan({
   chosen: Set<string>;
   onChoose?: (keys: string[]) => void;
 }) {
+  const w = useWords();
   const moved = rows.filter((p) => p.changed).map((p) => p.key);
   return (
     <TickGrid
@@ -161,25 +161,25 @@ function Plan({
             onClick={() => onChoose?.(moved)}
             data-testid="plan-moved"
           >
-            只选有更新的（{moved.length}）
+            {w.deploy.onlyChanged(moved.length)}
           </Button>
         )
       }
       label={(p) => (
         <Group gap={6} wrap="wrap" component="span">
           <Text size="sm" fw={600} component="span">
-            {partName(p.key)}
+            {w.partName(p.key)}
           </Text>
           {p.changed ? (
-            <ToneBadge tone="info">有更新</ToneBadge>
+            <ToneBadge tone="info">{w.deploy.changed}</ToneBadge>
           ) : chosen.has(p.key) ? (
-            <ToneBadge tone="warning">重新部署</ToneBadge>
+            <ToneBadge tone="warning">{w.deploy.again}</ToneBadge>
           ) : (
-            <ToneBadge tone="muted">不变</ToneBadge>
+            <ToneBadge tone="muted">{w.deploy.same}</ToneBadge>
           )}
           <Text size="xs" className="cy-mono" c="var(--t-text-secondary)" component="span">
             {p.changed
-              ? `${p.running ? partValue(p.running) : "还没部署过"} → ${partValue(p.next)}`
+              ? `${p.running ? partValue(p.running) : w.deploy.never} → ${partValue(p.next)}`
               : partValue(p.next)}
           </Text>
         </Group>
@@ -219,6 +219,7 @@ const WAKE_COLOUR = {
  * deploy session has ended signs in again with it within a minute, no terminal needed.
  */
 export function Wake({ d, now }: { d: Deploying; now: number }) {
+  const w = useWords();
   const qc = useQueryClient();
   // The runner's computer's key, read while it is offline (its asking shows here); none where auth has none.
   const devices = useQuery({
@@ -242,7 +243,7 @@ export function Wake({ d, now }: { d: Deploying; now: number }) {
       void qc.invalidateQueries({ queryKey: ["devices"] });
     },
   });
-  const wake = wakeOf(d, now, device);
+  const wake = wakeOf(d, now, device, w);
   return (
     <Stack gap={4} align="flex-start" data-testid="wake">
       {d.deploys.allowed && (
@@ -255,7 +256,7 @@ export function Wake({ d, now }: { d: Deploying; now: number }) {
           onClick={() => ask.mutate()}
           data-testid="wake-ask"
         >
-          唤醒部署电脑
+          {w.wake.button}
         </Button>
       )}
       {wake && (
@@ -265,7 +266,7 @@ export function Wake({ d, now }: { d: Deploying; now: number }) {
       )}
       {ask.error && (
         <Text size="xs" c="var(--t-danger)" role="alert">
-          {problem(ask.error)}
+          {problem(ask.error, w)}
         </Text>
       )}
     </Stack>
@@ -273,8 +274,8 @@ export function Wake({ d, now }: { d: Deploying; now: number }) {
 }
 
 /** How long a job took (or has taken), from when its runner took it. */
-const took = (j: Job, now: number) =>
-  span((j.ended ? Date.parse(j.ended) : now) - Date.parse(j.started ?? j.requested));
+const took = (j: Job, now: number, w: Words) =>
+  w.span((j.ended ? Date.parse(j.ended) : now) - Date.parse(j.started ?? j.requested));
 
 /**
  * The job asked for here, or going on: its state, who asked and when, how long, the commits it deploys and its output;
@@ -291,6 +292,7 @@ function JobCard({
   allowed: boolean;
   onHide?: () => void;
 }) {
+  const w = useWords();
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["job", id],
@@ -305,7 +307,7 @@ function JobCard({
       <Stack gap="sm">
         <Group justify="space-between" wrap="wrap" gap="xs">
           <Group gap="xs">
-            <Text fw={700}>从页面发起的部署</Text>
+            <Text fw={700}>{w.deploy.job}</Text>
             <JobBadge state={job.state} />
           </Group>
           {live && allowed && (
@@ -318,16 +320,16 @@ function JobCard({
           )}
           {!live && onHide && (
             <Button size="xs" variant="default" onClick={onHide}>
-              收起
+              {w.common.hide}
             </Button>
           )}
         </Group>
         <Text size="xs" c="var(--t-text-secondary)">
           {[
-            `${job.by} 在 ${when(job.requested)} 发起`,
-            job.only && `只部署 ${job.only.map(partName).join("、")}`,
-            job.machine && `部署电脑 ${job.machine}`,
-            job.state !== "queued" && `${live ? "已用时" : "用时"} ${took(job, now)}`,
+            w.askedBy(job.by, w.when(job.requested)),
+            job.only && w.deploy.only(w.list(job.only.map(w.partName))),
+            job.machine && w.deploy.machine(job.machine),
+            job.state !== "queued" && (live ? w.elapsed : w.took)(took(job, now, w)),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -362,6 +364,7 @@ export function DeployPanel({
   /** Production's (S88): what each part runs on the preview, the images a production deploy takes. */
   from?: Record<string, string>;
 }) {
+  const w = useWords();
   const qc = useQueryClient();
   const [asking, ask] = useDisclosure(false);
   const [typed, setTyped] = useState("");
@@ -395,14 +398,12 @@ export function DeployPanel({
     },
   });
   const reason =
-    whyNot(env, d) ??
-    (going ? "正在部署：进度在下面，可以在那里停止。一次只能一个部署。" : undefined) ??
+    whyNot(env, d, w) ??
+    (going ? w.deploy.why.going : undefined) ??
     (rows.length > 0 && picked.length === 0
       ? moved
-        ? "至少勾选一项要部署的部分。"
-        : production
-          ? "正式站的每个部分都和预览站上运行的一样；要重新部署哪个，就勾上它。"
-          : "每个部分都和预览站上运行的一样；要重新部署哪个，就勾上它。"
+        ? w.deploy.why.none
+        : w.deploy.why.same(env)
       : undefined);
   const shown = d.job?.env === env ? d.job.id : mine;
   return (
@@ -412,17 +413,17 @@ export function DeployPanel({
           <Group justify="space-between" wrap="wrap" gap="sm" align="flex-start">
             <Stack gap={6}>
               <Title order={2} fz={18}>
-                部署
+                {w.deploy.title}
               </Title>
               <Group gap="xs" wrap="wrap">
                 {d.online ? (
-                  <ToneBadge tone="success">部署电脑在线</ToneBadge>
+                  <ToneBadge tone="success">{w.common.online}</ToneBadge>
                 ) : (
-                  <ToneBadge tone="warning">部署电脑不在线</ToneBadge>
+                  <ToneBadge tone="warning">{w.common.offline}</ToneBadge>
                 )}
                 {r && (
                   <Text size="xs" c="var(--t-text-secondary)" data-testid="runner">
-                    {r.machine} · {ago(r.seen, now)}上报
+                    {w.reported(r.machine, w.ago(r.seen, now))}
                   </Text>
                 )}
               </Group>
@@ -438,8 +439,7 @@ export function DeployPanel({
                 }}
                 data-testid="deploy-ask"
               >
-                部署到{ENV_NAMES[env]}
-                {rows.length > 0 && picked.length > 0 ? `（${picked.length} 项）` : ""}
+                {w.deploy.to(env, rows.length > 0 ? picked.length : 0)}
               </Button>
               {reason && (
                 <Text size="xs" ta="right" c="var(--t-text-secondary)" data-testid="deploy-why">
@@ -454,41 +454,25 @@ export function DeployPanel({
             <Grid gap="xl">
               {rows.length > 0 && (
                 <Grid.Col span={{ base: 12, md: 7 }}>
-                  <Heading
-                    title="要部署的部分"
-                    line={
-                      production
-                        ? "左边是正式站现在运行的版本，右边是预览站上的版本。有更新的默认勾上；不变的勾上会用同一个镜像重新启动。"
-                        : "有更新的默认勾上；不变的勾上会重新部署（版本不变，重新发送并重启）。"
-                    }
-                  />
+                  <Heading title={w.deploy.parts} line={w.deploy.partsLine(env)} />
                   <Plan rows={rows} chosen={chosen} {...(d.deploys.allowed && { onChoose: choose })} />
                 </Grid.Col>
               )}
               <Grid.Col span={{ base: 12, md: rows.length > 0 ? 5 : 12 }}>
-                <Heading
-                  title="各仓库的提交"
-                  line={
-                    env === "production"
-                      ? "正式站只部署已经推送到 GitHub 的提交。"
-                      : "只部署已经提交的版本，没提交的改动不会带上。"
-                  }
-                />
+                <Heading title={w.common.commits} line={w.deploy.commitsLine(env)} />
                 <Commits repos={r.repos} now={now} live />
               </Grid.Col>
             </Grid>
           )}
         </Stack>
-        <Modal opened={asking} onClose={ask.close} title={`部署到${ENV_NAMES[env]}？`} size="lg">
+        <Modal opened={asking} onClose={ask.close} title={w.deploy.ask(env)} size="lg">
           <Stack gap="md">
             <Text size="sm">
               {production
-                ? `部署电脑 ${r?.machine ?? ""} 会先备份正式站的整个数据库，再让下面这 ${picked.length} 项换上预览站跑过的镜像（不重新构建），其余的保持现在运行的版本。`
-                : `部署电脑 ${r?.machine ?? ""} 会构建并部署${
-                    rows.length > 0
-                      ? `下面这 ${picked.length} 项，其余的保持现在运行的版本`
-                      : "各仓库已经提交的版本"
-                  }。`}
+                ? w.deploy.askProduction(r?.machine ?? "", picked.length)
+                : rows.length > 0
+                  ? w.deploy.askParts(r?.machine ?? "", picked.length)
+                  : w.deploy.askAll(r?.machine ?? "")}
             </Text>
             {rows.length > 0 ? (
               <Stack gap={6} data-testid="deploy-parts">
@@ -496,12 +480,12 @@ export function DeployPanel({
                   <Group key={p.key} gap="xs" wrap="wrap">
                     <IconRocket size={14} color="var(--t-accent)" />
                     <Text size="sm" fw={600}>
-                      {partName(p.key)}
+                      {w.partName(p.key)}
                     </Text>
                     <Text size="xs" className="cy-mono" c="var(--t-text-secondary)">
                       {p.changed
-                        ? `${p.running ? partValue(p.running) : "还没部署过"} → ${partValue(p.next)}`
-                        : `${partValue(p.next)}（重新部署，版本不变）`}
+                        ? `${p.running ? partValue(p.running) : w.deploy.never} → ${partValue(p.next)}`
+                        : w.deploy.againSame(partValue(p.next))}
                     </Text>
                   </Group>
                 ))}
@@ -509,21 +493,19 @@ export function DeployPanel({
             ) : (
               r && <Commits repos={r.repos} now={now} live />
             )}
-            {r?.repos.some((x) => x.changed > 0) && (
-              <Alert color="yellow">有还没提交的改动：这次不会部署它们。</Alert>
-            )}
+            {r?.repos.some((x) => x.changed > 0) && <Alert color="yellow">{w.deploy.uncommittedAlert}</Alert>}
             {env === "production" && (
               <TextInput
-                label="输入「正式站」确认"
+                label={w.deploy.typeLabel}
                 value={typed}
                 onChange={(e) => setTyped(e.currentTarget.value)}
                 data-testid="deploy-confirm"
               />
             )}
-            {start.error && <Alert color="red">{problem(start.error)}</Alert>}
+            {start.error && <Alert color="red">{problem(start.error, w)}</Alert>}
             <Group justify="flex-end">
               <Button variant="default" onClick={ask.close}>
-                取消
+                {w.common.cancel}
               </Button>
               <Button
                 leftSection={<IconRocket size={16} />}
@@ -532,7 +514,7 @@ export function DeployPanel({
                 onClick={() => start.mutate()}
                 data-testid="deploy-start"
               >
-                开始部署
+                {w.deploy.start}
               </Button>
             </Group>
           </Stack>
@@ -553,6 +535,7 @@ export function DeployPanel({
 
 /** One job in the list, on a line: its state, when, who, what it deployed, how long; its commits and output on 输出. */
 function JobRow({ job, now }: { job: Job; now: number }) {
+  const w = useWords();
   const [open, toggle] = useDisclosure(false);
   const out = useQuery({
     queryKey: ["job", job.id],
@@ -567,13 +550,13 @@ function JobRow({ job, now }: { job: Job; now: number }) {
           <Group gap="sm" wrap="wrap" style={{ minWidth: 0, flex: 1 }}>
             <JobBadge state={job.state} />
             <Text size="sm" fw={600}>
-              {when(job.requested)}
+              {w.when(job.requested)}
             </Text>
             <Text size="xs" c="var(--t-text-secondary)">
               {[
                 job.by,
-                job.only ? `只部署 ${job.only.map(partName).join("、")}` : "有更新的都部署",
-                job.started && `用时 ${took(job, now)}`,
+                job.only ? w.deploy.only(w.list(job.only.map(w.partName))) : w.deploy.allChanged,
+                job.started && w.took(took(job, now, w)),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -586,13 +569,13 @@ function JobRow({ job, now }: { job: Job; now: number }) {
             onClick={toggle.toggle}
             aria-expanded={open}
           >
-            {open ? "收起输出" : "输出"}
+            {open ? w.deploy.hideOutput : w.deploy.output}
           </Button>
         </Group>
         {open && job.repos && (
           <Text size="xs" className="cy-mono" c="var(--t-text-muted)" style={{ overflowWrap: "anywhere" }}>
             {[
-              job.machine && `部署电脑 ${job.machine}`,
+              job.machine && w.deploy.machine(job.machine),
               ...job.repos.map((r) => `${r.name} ${r.head.slice(0, 8)}`),
             ]
               .filter(Boolean)
@@ -610,16 +593,17 @@ function JobRow({ job, now }: { job: Job; now: number }) {
  * computer, a repository or a commit (RecordsList). A log: none is deleted here (the backend keeps 90 days), as 部署记录.
  */
 export function JobsList({ env, now }: { env: Env; now: number }) {
+  const w = useWords();
   return (
     <RecordsList<JobState, Job>
       name="jobs"
       path="/jobs"
       fixed={{ env }}
       states={STATES}
-      words={JOB_WORDS}
-      placeholder="搜索部署人、电脑、仓库或提交"
-      none="还没有从页面发起的部署。"
-      nothing="没有符合条件的部署。"
+      words={w.job}
+      placeholder={w.deploy.search}
+      none={w.deploy.noJobs}
+      nothing={w.deploy.noMatch}
       refetch={(d) => (d?.items.some(active) ? 3_000 : 15_000)}
     >
       {(items, state) =>

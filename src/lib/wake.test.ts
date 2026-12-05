@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import type { Runner } from "./types";
 import { WATCH_SILENT_MS, wakeOf } from "./wake";
-import { when } from "./words";
+import { WORDS } from "./words";
+
+const { when } = WORDS.zh;
 
 const runner: Runner = { machine: "DESKTOP-TEST", seen: "2026-11-30T09:00:00Z", repos: [] };
 const asked = "2026-11-30T09:10:00Z";

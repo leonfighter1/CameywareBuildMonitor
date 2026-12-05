@@ -1,6 +1,6 @@
 "use client";
 import type { Env, Expected, Run, State } from "@/lib/types";
-import { STATE_WORDS } from "@/lib/words";
+import { useWords } from "./lang";
 import { RecordsList } from "./records-list";
 import { RunCard, RunRow } from "./run-card";
 
@@ -24,16 +24,17 @@ export function RunsList({
   overlap?: number;
   canStop?: boolean;
 }) {
+  const w = useWords();
   return (
     <RecordsList<State, Run>
       name="runs"
       path="/runs"
       fixed={{ env }}
       states={STATES}
-      words={STATE_WORDS}
-      placeholder="搜索文件、服务、版本、电脑或部署人"
-      none="还没有部署记录。"
-      nothing="没有符合条件的部署。"
+      words={w.state}
+      placeholder={w.run.search}
+      none={w.run.none}
+      nothing={w.deploy.noMatch}
       refetch={() => 15_000}
     >
       {(items, state) =>

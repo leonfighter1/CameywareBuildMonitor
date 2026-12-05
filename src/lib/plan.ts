@@ -1,4 +1,4 @@
-import { PART_NAMES } from "./words";
+import { PART_KEYS } from "./words";
 
 /** A part in the plan (S84): what runs, what a deploy would make it, whether that moves. */
 export interface PlanRow {
@@ -10,11 +10,11 @@ export interface PlanRow {
 
 /**
  * Each part's row: what runs ([deployed]: its groups' deployed.json) against what a deploy would make it ([next]), in
- * PART_NAMES' order, the parts [next] has alone.
+ * PART_KEYS' order, the parts [next] has alone.
  */
 export function planOf(deployed?: Record<string, string>, next?: Record<string, string>): PlanRow[] {
   if (!next) return [];
-  return PART_NAMES.filter(([k]) => next[k]).map(([k]) => ({
+  return PART_KEYS.filter((k) => next[k]).map((k) => ({
     key: k,
     running: deployed?.[k],
     next: next[k]!,

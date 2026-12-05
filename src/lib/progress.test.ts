@@ -2,6 +2,7 @@
 // 进度要有慢慢调整的动态表现」).
 import { describe, expect, it } from "vitest";
 import { progressOf, spanOf } from "./progress";
+import { WORDS } from "./words";
 import type { Expected, Run, Step } from "./types";
 
 const T0 = Date.parse("2026-11-28T10:00:00.000Z");
@@ -35,7 +36,7 @@ const estimate: Expected[] = [
 describe("a deploy's progress", () => {
   it("shows every category from the start, waiting, in the deploy's order", () => {
     const p = progressOf(run([]), estimate, at(1));
-    expect(p.categories.map((c) => [c.name, c.state, c.share])).toEqual([
+    expect(p.categories.map((c) => [WORDS.zh.categoryName(c.category), c.state, c.share])).toEqual([
       ["准备", "waiting", 0],
       ["禄命秘解", "waiting", 0],
       ["账号服务", "waiting", 0],

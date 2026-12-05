@@ -5,10 +5,11 @@ import { checkProgressOf } from "@/lib/check-progress";
 import { useGlide } from "@/lib/glide";
 import { progressOf } from "@/lib/progress";
 import type { CheckAreas, Env, Job, Overview } from "@/lib/types";
-import { ENV_NAMES, JOB_WORDS, span, stepTitle } from "@/lib/words";
+import { type Words, WORDS } from "@/lib/words";
 import { goingOn } from "./checks";
 import { OverallBar } from "./run-card";
-import { CMS_ACTIONS, type CmsAnswer, ghState, type GithubAnswer } from "./sources";
+import { useWords } from "./lang";
+import { type CmsAnswer, ghState, type GithubAnswer } from "./sources";
 
 /**
  * What goes on now (the owner, 2026-12-05: 「添加正在运行的标签」, 「对于所有正在运行或者正在部署的工作条要显示到tabs下方也就是
@@ -32,7 +33,7 @@ const activeJob = (j: Job | null) => (j && (j.state === "queued" || j.state === 
 /**
  * Everything going on at [now]: each environment's deploy (its progress as its card's) or one asked for it, waiting; the
  * check (from the page or a terminal: the areas' answer has it) or one asked for; the CMS's deploys; GitHub's runs (their
- * steps done of all). The answers not read yet count as nothing going on.
+ * steps done of all). The answers not read yet count as nothing going on. In [w]'s words (中文 unless given).
  */
 export function workNow(
   o: Overview,
@@ -40,28 +41,29 @@ export function workNow(
   cms: CmsAnswer | undefined,
   github: GithubAnswer | undefined,
   now: number,
+  w: Words = WORDS.zh,
 ): Work[] {
   const work: Work[] = [];
   const job = activeJob(o.job);
   for (const env of ["preview", "production"] as Env[]) {
     const { running, estimate, overlap } = o.envs[env];
-    const name = `${ENV_NAMES[env]}的部署`;
+    const name = w.going.deploy(env);
     if (running) {
       const p = progressOf(running, estimate, now, overlap);
       const going = [
-        ...p.categories.filter((c) => c.state === "running").map((c) => c.name),
-        ...running.steps.filter((s) => s.state === "running" && s.kind === "local").map(stepTitle),
+        ...p.categories.filter((c) => c.state === "running").map((c) => w.categoryName(c.category)),
+        ...running.steps.filter((s) => s.state === "running" && s.kind === "local").map(w.stepTitle),
       ];
       work.push({
         tab: env,
         key: `run-${running.id}`,
         name,
         share: p.overall,
-        ...(going.length && { stage: going.join("、") }),
+        ...(going.length && { stage: w.list(going) }),
         since: running.started,
       });
     } else if (job?.env === env)
-      work.push({ tab: env, key: `job-${job.id}`, name, stage: JOB_WORDS[job.state], since: job.requested });
+      work.push({ tab: env, key: `job-${job.id}`, name, stage: w.job[job.state], since: job.requested });
   }
   const check = areas?.check;
   if (check) {
@@ -69,7 +71,7 @@ export function workNow(
     work.push({
       tab: "checks",
       key: `check-${check.id}`,
-      name: "检查",
+      name: w.going.check,
       share: checkProgressOf(check).overall,
       ...(what && { stage: what }),
       since: check.started,
@@ -78,8 +80,8 @@ export function workNow(
     work.push({
       tab: "checks",
       key: `job-${job.id}`,
-      name: "检查",
-      stage: JOB_WORDS[job.state],
+      name: w.going.check,
+      stage: w.job[job.state],
       since: job.requested,
     });
   if (cms && "items" in cms)
@@ -87,7 +89,7 @@ export function workNow(
       work.push({
         tab: "cms",
         key: `cms-${d.id}`,
-        name: `CMS ${CMS_ACTIONS[d.action] ?? d.action}`,
+        name: `CMS ${w.cmsAction(d.action)}`,
         stage: `#${d.id} · ${d.by}`,
         since: d.started_at,
       });
@@ -111,6 +113,7 @@ export function workNow(
 
 /** A piece of work on a line: its name and what it does now, its bar (when how far is known), %, time. */
 function WorkRow({ w, now }: { w: Work; now: number }) {
+  const words = useWords();
   const shown = useGlide(w.share ?? 0);
   return (
     <Grid gap="xs" align="center" data-testid="going-row">
@@ -142,7 +145,7 @@ function WorkRow({ w, now }: { w: Work; now: number }) {
           <Text size="xs" c="var(--t-text-secondary)" className="cy-digits" style={{ whiteSpace: "nowrap" }}>
             {[
               w.share !== undefined && `${Math.round(shown)}%`,
-              w.since && `已用时 ${span(Math.max(0, now - Date.parse(w.since)))}`,
+              w.since && words.elapsed(words.span(Math.max(0, now - Date.parse(w.since)))),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -158,12 +161,13 @@ function WorkRow({ w, now }: { w: Work; now: number }) {
  * tabs say theirs with 运行中), each piece on a line (WorkRow; its card below stops it), or one quiet line when none.
  */
 export function GoingOnStrip({ work, now }: { work: Work[]; now: number }) {
+  const w = useWords();
   return (
     <Card
       component="section"
       py="sm"
       mb="lg"
-      aria-label="正在进行的工作"
+      aria-label={w.going.label}
       className={work.length ? "cy-live" : undefined}
       data-testid="going-on"
     >
@@ -171,16 +175,16 @@ export function GoingOnStrip({ work, now }: { work: Work[]; now: number }) {
         <Group gap="xs">
           <IconCircleCheck size={16} color="var(--t-text-muted)" />
           <Text size="sm" c="var(--t-text-secondary)" data-testid="going-none">
-            现在没有正在进行的工作
+            {w.going.none}
           </Text>
         </Group>
       ) : (
         <Stack gap="sm">
           <Text size="xs" fw={700} className="cy-overline">
-            正在进行 · {work.length}
+            {w.going.count(work.length)}
           </Text>
-          {work.map((w) => (
-            <WorkRow key={w.key} w={w} now={now} />
+          {work.map((x) => (
+            <WorkRow key={x.key} w={x} now={now} />
           ))}
         </Stack>
       )}

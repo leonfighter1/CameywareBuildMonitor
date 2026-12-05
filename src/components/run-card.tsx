@@ -6,8 +6,9 @@ import { IconCircleCheck, IconCircleX, IconListDetails } from "@tabler/icons-rea
 import { useGlide } from "@/lib/glide";
 import { progressOf, type CategoryProgress } from "@/lib/progress";
 import type { Expected, Run, Step } from "@/lib/types";
-import { bytes, ENV_NAMES, groupName, machineLine, span, STATE_WORDS, stepTitle, when } from "@/lib/words";
+import { bytes } from "@/lib/words";
 import { StateBadge, ToneBadge } from "./bits";
+import { useWords } from "./lang";
 import { Ring } from "./ring";
 import { StopButton } from "./stop";
 
@@ -20,11 +21,12 @@ const uploadShare = (s: Step) =>
  * pulsing dot; one done or failed pops in (it bounces each time its state changes: the key).
  */
 function StepMark({ step }: { step: Step }) {
+  const w = useWords();
   const share = step.kind === "upload" ? uploadShare(step) : undefined;
   let mark;
   if (step.state === "running" && share !== undefined)
     mark = (
-      <Ring value={share} size={40} thickness={4} live label="上传进度">
+      <Ring value={share} size={40} thickness={4} live label={w.run.upload}>
         <Text fz={10} fw={700} className="cy-mono">
           {Math.round(share)}%
         </Text>
@@ -44,7 +46,7 @@ function StepMark({ step }: { step: Step }) {
   return (
     <div
       style={{ width: 40, display: "grid", placeItems: "center", flexShrink: 0 }}
-      aria-label={STATE_WORDS[step.state]}
+      aria-label={w.state[step.state]}
     >
       {mark}
     </div>
@@ -88,26 +90,27 @@ export function RunCard({
   overlap?: number;
   canStop?: boolean;
 }) {
+  const w = useWords();
   const [steps, toggle] = useDisclosure(false);
   const took = (run.ended ? Date.parse(run.ended) : now) - Date.parse(run.started);
   const live = run.state === "running";
   const p = progressOf(run, estimate, now, overlap);
   const overall = useGlide(p.overall);
-  const going = run.steps.filter((s) => s.state === "running" && s.kind === "local").map(stepTitle);
+  const going = run.steps.filter((s) => s.state === "running" && s.kind === "local").map(w.stepTitle);
   return (
     <Card className={live ? "cy-live" : undefined} data-testid="run">
       <Stack gap="md">
         <Group justify="space-between" wrap="wrap" gap="xs">
           <Group gap="xs">
             <Text fw={700} fz="lg">
-              {ENV_NAMES[run.env]}的部署
+              {w.run.of(run.env)}
             </Text>
             <StateBadge state={run.state} />
-            {run.deploy?.stopping && <ToneBadge tone="warning">正在停止</ToneBadge>}
+            {run.deploy?.stopping && <ToneBadge tone="warning">{w.common.stopping}</ToneBadge>}
           </Group>
           <Group gap="sm">
             <Text size="sm" c="var(--t-text-secondary)">
-              {when(run.started)} 开始
+              {w.started(w.when(run.started))}
             </Text>
             {live && canStop && run.deploy?.open && (
               <StopButton
@@ -118,11 +121,11 @@ export function RunCard({
             )}
           </Group>
         </Group>
-        <OverallBar value={overall} live={live} label={`${ENV_NAMES[run.env]}的部署`} testId="run-overall" />
+        <OverallBar value={overall} live={live} label={w.run.of(run.env)} testId="run-overall" />
         <Group gap="xl" wrap="wrap" data-testid="run-total">
-          <Figure name={live ? "已用时" : "总时长"} value={span(took)} />
-          {live && <Figure name="预计还要" value={`约 ${span(p.left)}`} accent />}
-          {going.length > 0 && <Figure name="正在" value={going.join("、")} />}
+          <Figure name={live ? w.common.elapsed : w.common.total} value={w.span(took)} />
+          {live && <Figure name={w.common.left} value={w.about(w.span(p.left))} accent />}
+          {going.length > 0 && <Figure name={w.common.now} value={w.list(going)} />}
         </Group>
         <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="sm" data-testid="run-categories">
           {p.categories.map((c) => (
@@ -132,7 +135,7 @@ export function RunCard({
         <Group justify="space-between" wrap="wrap" gap="xs">
           {run.deploy ? (
             <Text size="xs" c="var(--t-text-secondary)" data-testid="run-machine">
-              {run.deploy.by} 在本机部署：{machineLine(run.deploy.machine)}
+              {w.run.by(run.deploy.by, w.machineLine(run.deploy.machine))}
             </Text>
           ) : (
             <span />
@@ -144,7 +147,7 @@ export function RunCard({
             onClick={toggle.toggle}
             aria-expanded={steps}
           >
-            步骤（{run.steps.length}）
+            {w.run.steps(run.steps.length)}
           </Button>
         </Group>
       </Stack>
@@ -174,6 +177,7 @@ export function OverallBar({
   /** The bar alone, thinner (the 正在进行 strip's rows, 2026-12-05). */
   compact?: boolean;
 }) {
+  const w = useWords();
   const bar = (
     <Progress
       value={value}
@@ -192,7 +196,7 @@ export function OverallBar({
     <Stack gap={6}>
       <Group justify="space-between" gap="xs">
         <Text size="sm" fw={600}>
-          整体进度
+          {w.run.overall}
         </Text>
         <Group gap="sm">
           {detail}
@@ -241,7 +245,7 @@ export function StageRing({
         {...(tone && { tone })}
         label={`${name} ${says}`}
       >
-        <Text className="cy-mono" fz={middle ? 14 : 18} fw={800}>
+        <Text className="cy-mono" fz={middle ? (middle.length > 4 ? 12 : 14) : 18} fw={800}>
           {says}
         </Text>
       </Ring>
@@ -260,38 +264,33 @@ export function StageRing({
  * each new share.
  */
 function CategoryRing({ c }: { c: CategoryProgress }) {
+  const w = useWords();
   const tone = c.state === "done" ? "var(--t-success)" : c.state === "failed" ? "var(--t-danger)" : undefined;
   const words =
     c.state === "waiting"
       ? c.typical
-        ? `通常 ${span(c.typical)}`
-        : "还没有记录"
+        ? w.usual(w.span(c.typical))
+        : w.run.noRecord
       : c.state === "running" && c.typical
-        ? `${span(c.took)} / 通常 ${span(c.typical)}`
-        : span(c.took);
-  const middle = CATEGORY_WORDS[c.state];
+        ? w.run.tookOfUsual(w.span(c.took), w.span(c.typical))
+        : w.span(c.took);
+  const middle = c.state === "running" ? undefined : w.run.ring[c.state];
   return (
     <StageRing
       share={c.share}
       live={c.state === "running"}
       {...(tone && { tone })}
       {...(middle && { middle })}
-      name={c.name}
+      name={w.categoryName(c.category)}
       line={words}
       testId="run-category"
     />
   );
 }
 
-/** What a category's ring says in place of its % (going on: its %). */
-const CATEGORY_WORDS: Partial<Record<CategoryProgress["state"], string>> = {
-  waiting: "等待",
-  done: "完成",
-  failed: "失败",
-};
-
 /** A run's steps, each with its mark and time, and what runs after it (上线后). */
 function Steps({ run, now }: { run: Run; now: number }) {
+  const w = useWords();
   const versions = Object.entries(run.versions ?? {});
   return (
     <>
@@ -302,20 +301,20 @@ function Steps({ run, now }: { run: Run; now: number }) {
             <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
               <Group justify="space-between" wrap="wrap" gap="xs">
                 <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
-                  {s.kind === "local" && <ToneBadge tone="info">本机</ToneBadge>}
+                  {s.kind === "local" && <ToneBadge tone="info">{w.run.local}</ToneBadge>}
                   <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-                    {stepTitle(s)}
+                    {w.stepTitle(s)}
                   </Text>
                 </Group>
                 <Text size="xs" className="cy-digits" c="var(--t-text-muted)">
-                  {span((s.ended ? Date.parse(s.ended) : now) - Date.parse(s.started))}
+                  {w.span((s.ended ? Date.parse(s.ended) : now) - Date.parse(s.started))}
                 </Text>
               </Group>
               {s.kind === "upload" && (
                 <Text size="xs" c="var(--t-text-secondary)" className="cy-digits">
                   {bytes(s.bytes ?? 0)}
-                  {s.expect && s.state !== "done" ? ` / 约 ${bytes(s.expect)}` : ""}
-                  {s.speed && s.state !== "done" ? ` · ${bytes(s.speed)}/秒` : ""}
+                  {s.expect && s.state !== "done" ? ` / ${w.about(bytes(s.expect))}` : ""}
+                  {s.speed && s.state !== "done" ? ` · ${w.perSecond(bytes(s.speed))}` : ""}
                 </Text>
               )}
             </Stack>
@@ -324,16 +323,17 @@ function Steps({ run, now }: { run: Run; now: number }) {
       </Stack>
       {versions.length > 0 && (
         <Text size="xs" c="var(--t-text-secondary)" mt="md">
-          上线后：
-          {versions
-            .map(
+          {w.run.after}
+          {w.clauses(
+            versions.map(
               ([g, v]) =>
-                `${groupName(g)} ${Object.entries(v)
-                  .filter(([k]) => k !== "at")
-                  .map(([k, x]) => `${k} ${String(x).slice(0, 12)}`)
-                  .join("、")}`,
-            )
-            .join("；")}
+                `${w.groupName(g)} ${w.list(
+                  Object.entries(v)
+                    .filter(([k]) => k !== "at")
+                    .map(([k, x]) => `${k} ${String(x).slice(0, 12)}`),
+                )}`,
+            ),
+          )}
         </Text>
       )}
     </>
@@ -353,6 +353,7 @@ const reached = (run: Run) =>
  * 进度%多少就行」): its state and how far it got, when, how long, who from which computer; its steps on 步骤.
  */
 export function RunRow({ run }: { run: Run }) {
+  const w = useWords();
   const [open, toggle] = useDisclosure(false);
   const took = Date.parse(run.ended ?? run.started) - Date.parse(run.started);
   return (
@@ -360,7 +361,7 @@ export function RunRow({ run }: { run: Run }) {
       <Group justify="space-between" wrap="wrap" gap="xs">
         <Group gap="sm" wrap="wrap">
           <StateBadge state={run.state} />
-          {run.deploy?.stopped && <ToneBadge tone="warning">已停止</ToneBadge>}
+          {run.deploy?.stopped && <ToneBadge tone="warning">{w.run.stopped}</ToneBadge>}
           <Text
             className="cy-digits"
             fw={700}
@@ -370,10 +371,10 @@ export function RunRow({ run }: { run: Run }) {
             {reached(run)}%
           </Text>
           <Text size="sm" fw={600}>
-            {when(run.started)}
+            {w.when(run.started)}
           </Text>
           <Text size="xs" c="var(--t-text-secondary)" data-testid="run-total">
-            {[`总时长 ${span(took)}`, run.deploy && `${run.deploy.by} · ${run.deploy.machine.name}`]
+            {[w.total(w.span(took)), run.deploy && `${run.deploy.by} · ${run.deploy.machine.name}`]
               .filter(Boolean)
               .join(" · ")}
           </Text>
@@ -385,7 +386,7 @@ export function RunRow({ run }: { run: Run }) {
           onClick={toggle.toggle}
           aria-expanded={open}
         >
-          {open ? "收起步骤" : `步骤 ${run.steps.length}`}
+          {open ? w.run.hideSteps : w.run.stepsButton(run.steps.length)}
         </Button>
       </Group>
       {open && <Steps run={run} now={Date.now()} />}

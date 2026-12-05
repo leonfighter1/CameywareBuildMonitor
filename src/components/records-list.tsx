@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { ops } from "@/lib/api";
 import { countAll, PER_PAGES, pagesOf, recordsParams } from "@/lib/records";
 import type { Page } from "@/lib/types";
+import { useWords } from "./lang";
 
 /**
  * A list of records (部署记录, 从页面发起的部署, 检查记录; one home since S93): in pages, by state with each one's count
@@ -41,6 +42,7 @@ export function RecordsList<S extends string, T>({
   perPages?: boolean;
   children: (items: T[], state: S | "") => ReactNode;
 }) {
+  const w = useWords();
   const [state, setState] = useState<S | "">("");
   const [typed, setTyped] = useState("");
   const [debounced] = useDebouncedValue(typed.trim(), 300);
@@ -60,7 +62,7 @@ export function RecordsList<S extends string, T>({
       <Card py="sm">
         <Group gap="sm" wrap="wrap">
           <TextInput
-            aria-label="搜索"
+            aria-label={w.records.search}
             style={{ flex: 1, minWidth: 220 }}
             placeholder={placeholder}
             leftSection={<IconSearch size={16} />}
@@ -84,7 +86,9 @@ export function RecordsList<S extends string, T>({
             }}
           >
             <Group gap="xs" data-testid={`${name}-states`}>
-              <Chip value="">全部 {d ? countAll(d.counts, states) : ""}</Chip>
+              <Chip value="">
+                {w.records.all} {d ? countAll(d.counts, states) : ""}
+              </Chip>
               {states.map((s) => (
                 <Chip key={s} value={s}>
                   {words[s]} {d?.counts[s] ?? ""}
@@ -94,11 +98,11 @@ export function RecordsList<S extends string, T>({
           </Chip.Group>
           {perPages && (
             <Select
-              aria-label="每页条数"
-              w={110}
+              aria-label={w.records.perPageLabel}
+              w={130}
               allowDeselect={false}
               value={String(perPage)}
-              data={PER_PAGES.map((n) => ({ value: String(n), label: `每页 ${n} 条` }))}
+              data={PER_PAGES.map((n) => ({ value: String(n), label: w.records.perPage(n) }))}
               onChange={(v) => {
                 setPerPage(Number(v) || PER_PAGES[0]);
                 setPage(1);

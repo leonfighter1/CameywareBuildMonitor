@@ -8,7 +8,10 @@ import { AREAS, CHECKS, going, overview } from "@/lib/checks.fixtures";
 import type { Check, CheckAreas, Overview } from "@/lib/types";
 import { disabled, render, textOf } from "../test/render";
 import { CheckBody, ChecksTab, confirmRepos, RepoAreas, whyNotCheck } from "./checks";
-import { problem, RUNNER_OLD } from "./stop";
+import { WORDS } from "@/lib/words";
+import { problem } from "./stop";
+
+const RUNNER_OLD = WORDS.zh.problem.runnerOld;
 
 const NOW = Date.parse("2026-12-05T06:00:00.000Z");
 const real = (id: string) => CHECKS.items.find((c) => c.id.startsWith(id))!;

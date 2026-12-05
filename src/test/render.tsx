@@ -5,14 +5,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { theme } from "@/generated/theme";
+import type { Lang } from "@/lib/words";
+import { LangContext } from "../components/lang";
 
-/** [ui]'s markup, with each [answers]' query key answered by its value. */
-export function render(ui: ReactNode, answers: [unknown[], unknown][] = []): string {
+/** [ui]'s markup in [lang] (中文 unless asked), with each [answers]' query key answered by its value. */
+export function render(ui: ReactNode, answers: [unknown[], unknown][] = [], lang: Lang = "zh"): string {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   for (const [key, value] of answers) client.setQueryData(key, value);
   return renderToString(
     <MantineProvider theme={theme}>
-      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <LangContext.Provider value={lang}>{ui}</LangContext.Provider>
+      </QueryClientProvider>
     </MantineProvider>,
   );
 }

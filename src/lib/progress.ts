@@ -5,13 +5,11 @@
  * is by its time, and the whole by the time done over the time done and still to come.
  */
 import type { Expected, Run, Step } from "./types";
-import { partName } from "./words";
 
 export type CategoryState = "waiting" | "running" | "done" | "failed";
 
 export interface CategoryProgress {
   category: string;
-  name: string;
   state: CategoryState;
   /** 0–100. */
   share: number;
@@ -33,10 +31,6 @@ export interface Progress {
 const UNKNOWN_MS = 60_000;
 /** A category going on fills to this at most until it ends: one past its 通常 waits there. */
 const MOST = 95;
-
-/** A category's name under its ring: the part's (the app's short), 健康检查 or 准备. */
-export const categoryName = (c: string) =>
-  c === "health" ? "健康检查" : c === "prep" ? "准备" : c === "app" ? "禄命秘解" : partName(c);
 
 /** How long [steps] took together, their spans joined (steps at the same time count once); one going on, to [now]. */
 export function spanOf(steps: readonly Step[], now: number): number {
@@ -79,7 +73,7 @@ export function progressOf(
     const typical = estimate?.find((e) => e.category === category)?.typical ?? null;
     const steps = run.steps.filter((s) => s.part === category);
     const took = spanOf(steps, end);
-    const base = { category, name: categoryName(category), took, typical };
+    const base = { category, took, typical };
     if (!steps.length) return { ...base, state: live ? "waiting" : "done", share: live ? 0 : 100 };
     if (steps.some((s) => s.state === "failed")) return { ...base, state: "failed", share: 100 };
     // A part's block is one step (S86): done when it ends, whatever runs beside it (S87). 健康检查 comes once for each

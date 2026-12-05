@@ -19,7 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, ops, session, signIn, takeHandoff, Unreachable } from "@/lib/api";
 import type { Env, Overview } from "@/lib/types";
-import { ago } from "@/lib/words";
+import { LangToggle, useWords } from "./lang";
 import { RunningBadge, ToneBadge } from "./bits";
 import { checkAreasQuery, ChecksTab } from "./checks";
 import { DeployPanel, JobsList } from "./deploy";
@@ -41,6 +41,7 @@ function useNow() {
 }
 
 function SignIn() {
+  const w = useWords();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,35 +58,38 @@ function SignIn() {
               .catch((x: unknown) =>
                 setError(
                   x instanceof ApiError && x.code === "captcha_required"
-                    ? "这个账号需要人机验证：请先在官网登录一次，再回来登录。"
+                    ? w.signIn.captcha
                     : x instanceof ApiError && x.status === 401
-                      ? "账号或密码不对。"
+                      ? w.signIn.wrong
                       : x instanceof Unreachable
                         ? x.reloading
-                          ? "连不上服务器，正在刷新页面……"
-                          : "连不上服务器：Cloudflare 的访问凭证可能过期了，请按 Ctrl+F5 刷新页面再登录。"
-                        : "现在登录不了，请稍后再试。",
+                          ? w.signIn.reloading
+                          : w.signIn.unreachable
+                        : w.signIn.later,
                 ),
               )
               .finally(() => setBusy(false));
           }}
         >
           <Stack>
-            <Title order={1} fz={24}>
-              部署监控
-            </Title>
+            <Group justify="space-between" wrap="wrap" gap="sm">
+              <Title order={1} fz={24}>
+                {w.title}
+              </Title>
+              <LangToggle />
+            </Group>
             <Text size="sm" c="var(--t-text-secondary)">
-              用官网的账号登录：网站管理员和超级管理员可以查看。
+              {w.signIn.intro}
             </Text>
             <TextInput
-              label="用户名或邮箱"
+              label={w.signIn.login}
               value={login}
               onChange={(e) => setLogin(e.currentTarget.value)}
               autoComplete="username"
               data-testid="login"
             />
             <PasswordInput
-              label="密码"
+              label={w.signIn.password}
               value={password}
               onChange={(e) => setPassword(e.currentTarget.value)}
               autoComplete="current-password"
@@ -93,7 +97,7 @@ function SignIn() {
             />
             {error && <Alert color="red">{error}</Alert>}
             <Button type="submit" loading={busy} disabled={!login.trim() || !password} data-testid="sign-in">
-              登录
+              {w.signIn.button}
             </Button>
           </Stack>
         </form>
@@ -107,6 +111,7 @@ function SignIn() {
  * time (the owner, 2026-11-27: 「整个UI还是显得内容太多了」): 部署记录 (every deploy the server saw) or 从页面发起的部署.
  */
 function EnvTab({ env, overview, now }: { env: Env; overview: Overview; now: number }) {
+  const w = useWords();
   const { services, running, estimate, overlap } = overview.envs[env];
   const [records, setRecords] = useState<"runs" | "jobs">("runs");
   const canStop = overview.deploys.allowed;
@@ -122,19 +127,19 @@ function EnvTab({ env, overview, now }: { env: Env; overview: Overview; now: num
       />
       {running && <RunCard run={running} now={now} estimate={estimate} overlap={overlap} canStop={canStop} />}
       <Title order={2} fz={18}>
-        服务
+        {w.envTab.services}
       </Title>
       <Services services={services} now={now} />
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Title order={2} fz={18}>
-          记录
+          {w.envTab.records}
         </Title>
         <SegmentedControl
           value={records}
           onChange={(v) => setRecords(v as "runs" | "jobs")}
           data={[
-            { value: "runs", label: "部署记录" },
-            { value: "jobs", label: "从页面发起的部署" },
+            { value: "runs", label: w.envTab.runs },
+            { value: "jobs", label: w.envTab.jobs },
           ]}
           data-testid="records"
         />
@@ -154,17 +159,18 @@ function EnvTab({ env, overview, now }: { env: Env; overview: Overview; now: num
  * their tabs would, only while they are closed (one reader at a time), for the strip and the badges.
  */
 export function MonitorTabs({ overview, now }: { overview: Overview; now: number }) {
+  const w = useWords();
   const [tab, setTab] = useState<Tab>("preview");
   const areas = useQuery({ ...checkAreasQuery(overview), enabled: tab !== "checks" });
   const cms = useQuery({ ...CMS_QUERY, enabled: tab !== "cms" });
   const github = useQuery({ ...GITHUB_QUERY, enabled: tab !== "github" });
-  const work = workNow(overview, areas.data, cms.data, github.data, now);
+  const work = workNow(overview, areas.data, cms.data, github.data, now, w);
   const tabs: [Tab, string, ReactNode][] = [
-    ["preview", "预览站", <IconRocket key="i" size={16} />],
-    ["production", "正式站", <IconServer key="i" size={16} />],
-    ["checks", "检查", <IconChecklist key="i" size={16} />],
-    ["cms", "CMS 部署", <IconCloud key="i" size={16} />],
-    ["github", "GitHub 构建", <IconBrandGithub key="i" size={16} />],
+    ["preview", w.env.preview, <IconRocket key="i" size={16} />],
+    ["production", w.env.production, <IconServer key="i" size={16} />],
+    ["checks", w.tabs.checks, <IconChecklist key="i" size={16} />],
+    ["cms", w.tabs.cms, <IconCloud key="i" size={16} />],
+    ["github", w.tabs.github, <IconBrandGithub key="i" size={16} />],
   ];
   return (
     <Tabs value={tab} onChange={(v) => v && setTab(v as Tab)} keepMounted={false}>
@@ -204,6 +210,7 @@ export function MonitorTabs({ overview, now }: { overview: Overview; now: number
 }
 
 function Monitor() {
+  const w = useWords();
   const now = useNow();
   const overview = useQuery({
     queryKey: ["overview"],
@@ -228,41 +235,41 @@ function Monitor() {
           <Stack gap={4}>
             <Text className="cy-overline cy-mono">Cameyware // ops monitor</Text>
             <Title order={1} fz={30}>
-              部署监控
+              {w.title}
             </Title>
             <Text size="sm" c="var(--t-text-secondary)">
-              服务器上正在做什么：上传、载入镜像、启动、健康检查、官网重建，各仓库的检查，以及 CMS 和 GitHub
-              的构建。
+              {w.header.intro}
             </Text>
           </Stack>
           <Group gap="sm">
             {agent &&
               (agent.at && !agent.stale ? (
-                <ToneBadge tone="success">服务器数据 {ago(agent.at, now)}</ToneBadge>
+                <ToneBadge tone="success">{w.header.fresh(w.ago(agent.at, now))}</ToneBadge>
               ) : (
                 <ToneBadge tone="warning">
-                  服务器的监听程序没有上报{agent.at ? `（${ago(agent.at, now)}）` : ""}
+                  {w.header.silent(agent.at ? w.ago(agent.at, now) : undefined)}
                 </ToneBadge>
               ))}
+            <LangToggle />
             <Button variant="default" size="xs" onClick={() => session.set(undefined)}>
-              退出
+              {w.header.signOut}
             </Button>
           </Group>
         </Group>
         {stale && (
           <Alert color="yellow" data-testid="page-stale">
             <Group justify="space-between" wrap="wrap" gap="sm">
-              <Text size="sm">部署监控的网页已经更新，这个页面还是旧版本。刷新后再部署。</Text>
+              <Text size="sm">{w.header.stale}</Text>
               <Button size="xs" onClick={() => window.location.reload()}>
-                刷新
+                {w.header.reload}
               </Button>
             </Group>
           </Alert>
         )}
         {forbidden ? (
-          <Alert color="red">这个账号不是网站管理员或超级管理员，不能查看部署监控。</Alert>
+          <Alert color="red">{w.header.forbidden}</Alert>
         ) : overview.error ? (
-          <Alert color="red">现在读不到监控的数据：{(overview.error as Error).message}</Alert>
+          <Alert color="red">{w.header.noData((overview.error as Error).message)}</Alert>
         ) : (
           overview.data && <MonitorTabs overview={overview.data} now={now} />
         )}

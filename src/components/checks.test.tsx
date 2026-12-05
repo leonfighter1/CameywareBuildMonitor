@@ -1,32 +1,17 @@
-// The 检查 tab (S93 WP93.3), on the preview's real answers: the areas by repository with their last results, ticked to
-// run (none at first), why 运行检查 can't be pressed, the check going on with its rings and 停止, a failing area's key
-// lines in place, the records; never a 删除.
+// The 检查 tab (S93 WP93.3), on the preview's real answers: the repositories picked first, then on 确定 their areas, each
+// repository a section that opens and closes, with their last results, ticked to run (none at first), why 运行检查
+// can't be pressed, the check going on with its rings and 停止, a failing area's key lines in place, the records; never
+// a 删除.
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
-import { AREAS, CHECKS } from "@/lib/checks.fixtures";
+import { AREAS, CHECKS, going, overview } from "@/lib/checks.fixtures";
 import type { Check, CheckAreas, Overview } from "@/lib/types";
 import { disabled, render, textOf } from "../test/render";
-import { CheckBody, ChecksTab, whyNotCheck } from "./checks";
+import { CheckBody, ChecksTab, confirmRepos, RepoAreas, whyNotCheck } from "./checks";
 import { problem, RUNNER_OLD } from "./stop";
 
 const NOW = Date.parse("2026-12-05T06:00:00.000Z");
-const overview = (over: Partial<Overview> = {}): Overview => ({
-  agent: { at: "2026-12-05T05:59:58.000Z", stale: false },
-  online: true,
-  runner: { machine: "DESKTOP-FV71413", seen: "2026-12-05T05:59:57.000Z", repos: [], checks: true },
-  job: null,
-  deploys: { allowed: true, production: true },
-  envs: { preview: { services: [], running: null }, production: { services: [], running: null } },
-  ...over,
-});
 const real = (id: string) => CHECKS.items.find((c) => c.id.startsWith(id))!;
-/** 9e932d2f as it was a minute in: website-cms going on, 8 of its 13 files done. */
-const going: Check = (() => {
-  const c = real("9e932d2f");
-  const { ended: _e, secs: _s, ...rest } = c;
-  const { ended: _ae, secs: _as, ...a } = c.areas[0]!;
-  return { ...rest, state: "running", areas: [{ ...a, state: "running" }] };
-})();
 
 const tab = (o: Overview, areas: CheckAreas = AREAS) =>
   render(<ChecksTab overview={o} now={NOW} />, [
@@ -34,19 +19,35 @@ const tab = (o: Overview, areas: CheckAreas = AREAS) =>
     [["checks", {}, "", "", 1, 10], CHECKS],
   ]);
 
+/** Step ② as 确定 left it: [repos] shown, [open] of them open, [chosen] ticked; read only without [choose]. */
+const step2 = (repos: string[], open: string[], chosen: string[] = [], choose = true) =>
+  render(
+    <RepoAreas
+      items={AREAS.items}
+      repos={repos}
+      open={open}
+      onOpen={() => {}}
+      chosen={new Set(chosen)}
+      {...(choose && { onChoose: () => {} })}
+      now={NOW}
+    />,
+  );
+
 describe("the 检查 tab", () => {
-  it("lists each repository's areas with their last result and when, none ticked, and the records without 删除", () => {
+  it("asks for the repositories first (each with its areas' count, or 全部), the areas only after 确定; the records without 删除", () => {
     const html = tab(overview());
     const text = textOf(html);
-    expect(html).toContain('data-testid="areas-cameyware_api"');
-    expect(html).toContain('data-testid="areas-server"');
-    expect(html).toContain('data-testid="area-cameyware_api/build-monitor"');
-    expect(text).toContain("build-monitor 通过 5 个测试文件 · 13 分 56 秒前 · 用时 12 秒");
-    expect(text).toContain(
-      "website-cms 已停止 13 个测试文件 · 8 分 4 秒前 · 用时 1 分 2 秒 · 做完 8/13 个文件",
-    );
-    expect(text).toContain("全选（已选 0/2）");
-    expect(text).toContain("全选（已选 0/1）");
+    // Step ①: a chip per repository and 全部, none picked; 确定 off until one is.
+    expect(text).toContain("① 选择仓库");
+    expect(text).toContain("全部 · 3 个区");
+    expect(text).toContain("cameyware_api · 2 个区");
+    expect(text).toContain("server · 1 个区");
+    expect(html).toContain('data-testid="repo-cameyware_api"');
+    expect(disabled(html, "repos-ok")).toBe(true);
+    // Step ② waits: no area is listed yet.
+    expect(text).toContain("选好仓库、按「确定」后，这里列出它们的区。");
+    expect(html).not.toContain('data-testid="repo-areas"');
+    expect(html).not.toContain('data-testid="area-cameyware_api/build-monitor"');
     // The runner hasn't counted the areas yet (counted_at null): only those run are listed, and it says so.
     expect(text).toContain("只列出运行过的区");
     expect(disabled(html, "check-ask")).toBe(true);
@@ -99,7 +100,61 @@ describe("the 检查 tab", () => {
       allowed: false,
     });
     expect(read).not.toContain('data-testid="check-stop"');
-    expect(disabled(read, "areas-all-server")).toBe(true);
+    expect(disabled(step2(["server"], ["server"], [], false), "areas-all-server")).toBe(true);
+  });
+
+  it("确定 shows the repositories picked in the runner's order, keeps only their ticks, opens a lone one", () => {
+    const ticked = new Set(["server/server", "cameyware_api/build-monitor"]);
+    const one = confirmRepos(new Set(["server"]), AREAS.items, ticked);
+    expect(one.repos).toEqual(["server"]);
+    expect([...one.chosen]).toEqual(["server/server"]);
+    expect(one.open).toEqual(["server"]);
+    const all = confirmRepos(new Set(["server", "cameyware_api"]), AREAS.items, ticked);
+    expect(all.repos).toEqual(["cameyware_api", "server"]);
+    expect(all.chosen.size).toBe(2);
+    expect(all.open).toEqual([]);
+  });
+
+  it("puts each repository picked in a section that opens and closes, its header its count, last results and 全选", () => {
+    const html = step2(["cameyware_api", "server"], ["cameyware_api"], ["cameyware_api/website-cms"]);
+    const text = textOf(html);
+    expect(html).toContain('data-testid="areas-cameyware_api"');
+    expect(html).toContain('data-testid="areas-server"');
+    // The headers, open or closed: the name, its areas' count and last results, 全选 with its count beside.
+    expect(text).toContain("cameyware_api 2 个区 上次：通过 1 · 已停止 1 全选（已选 1/2）");
+    expect(text).toContain("server 1 个区 上次：通过 1 全选（已选 0/1）");
+    expect(html).toMatch(/aria-expanded="true"[^>]*data-testid="areas-open-cameyware_api"/);
+    expect(html).toMatch(/aria-expanded="false"[^>]*data-testid="areas-open-server"/);
+    // Open: its areas, each a card with its result; closed: none drawn.
+    expect(html).toContain('data-testid="area-cameyware_api/build-monitor"');
+    expect(text).toContain("build-monitor 通过 5 个测试文件 · 13 分 56 秒前 · 用时 12 秒");
+    expect(text).toContain(
+      "website-cms 已停止 13 个测试文件 · 8 分 4 秒前 · 用时 1 分 2 秒 · 做完 8/13 个文件",
+    );
+    expect(html).not.toContain('data-testid="areas-grid-server"');
+    // 全选 sits in the header alone: no second row of it inside.
+    expect(html.match(/data-testid="areas-all-cameyware_api"/g)).toHaveLength(1);
+    // An area kept only by its last result (the runner doesn't count it): listed all the same, its size unknown.
+    const kept = render(
+      <RepoAreas
+        items={[
+          {
+            repo: "lumingApp",
+            area: "web",
+            files: 0,
+            steps: 0,
+            last: { ...AREAS.items[0]!.last!, state: "failed", files: 0, files_done: 0 },
+          },
+        ]}
+        repos={["lumingApp"]}
+        open={["lumingApp"]}
+        onOpen={() => {}}
+        chosen={new Set()}
+        now={NOW}
+      />,
+    );
+    expect(textOf(kept)).toContain("web 失败 数量还不知道 · 13 分 56 秒前 · 用时 12 秒");
+    expect(textOf(kept)).not.toContain("做完 0/0");
   });
 
   it("puts a failing area's key lines in place (2df3df7b: server's lint)", () => {

@@ -163,6 +163,7 @@ export function OverallBar({
   label,
   testId,
   detail,
+  compact = false,
 }: {
   value: number;
   live: boolean;
@@ -170,7 +171,23 @@ export function OverallBar({
   label: string;
   testId: string;
   detail?: ReactNode;
+  /** The bar alone, thinner (the 正在进行 strip's rows, 2026-12-05). */
+  compact?: boolean;
 }) {
+  const bar = (
+    <Progress
+      value={value}
+      size={compact ? "sm" : "lg"}
+      radius="xl"
+      color="cyan"
+      striped={live}
+      animated={live}
+      transitionDuration={900}
+      aria-label={`${label} ${Math.round(value)}%`}
+      data-testid={compact ? testId : undefined}
+    />
+  );
+  if (compact) return bar;
   return (
     <Stack gap={6}>
       <Group justify="space-between" gap="xs">
@@ -184,16 +201,7 @@ export function OverallBar({
           </Text>
         </Group>
       </Group>
-      <Progress
-        value={value}
-        size="lg"
-        radius="xl"
-        color="cyan"
-        striped={live}
-        animated={live}
-        transitionDuration={900}
-        aria-label={`${label} ${Math.round(value)}%`}
-      />
+      {bar}
     </Stack>
   );
 }

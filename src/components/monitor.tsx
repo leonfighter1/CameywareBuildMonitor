@@ -16,17 +16,18 @@ import {
 import { useInterval } from "@mantine/hooks";
 import { IconBrandGithub, IconChecklist, IconCloud, IconRocket, IconServer } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, ops, session, signIn, takeHandoff } from "@/lib/api";
 import type { Env, Overview } from "@/lib/types";
 import { ago } from "@/lib/words";
-import { ToneBadge } from "./bits";
-import { ChecksTab } from "./checks";
+import { RunningBadge, ToneBadge } from "./bits";
+import { checkAreasQuery, ChecksTab } from "./checks";
 import { DeployPanel, JobsList } from "./deploy";
 import { RunCard } from "./run-card";
 import { RunsList } from "./runs-list";
 import { Services } from "./services";
-import { CmsTab, GithubTab } from "./sources";
+import { GoingOnStrip, type Tab, workNow } from "./going-on";
+import { CMS_QUERY, CmsTab, GITHUB_QUERY, GithubTab } from "./sources";
 
 /** The clock the page's times count from, a second at a time. */
 function useNow() {
@@ -143,6 +144,61 @@ function EnvTab({ env, overview, now }: { env: Env; overview: Overview; now: num
   );
 }
 
+/**
+ * The five tabs, each with 运行中 while something goes on in it, and under them what goes on now (GoingOnStrip), whichever
+ * is open. Their answers are read by the tab open (its own reading, as often as it needs); the others here, as often as
+ * their tabs would, only while they are closed (one reader at a time), for the strip and the badges.
+ */
+export function MonitorTabs({ overview, now }: { overview: Overview; now: number }) {
+  const [tab, setTab] = useState<Tab>("preview");
+  const areas = useQuery({ ...checkAreasQuery(overview), enabled: tab !== "checks" });
+  const cms = useQuery({ ...CMS_QUERY, enabled: tab !== "cms" });
+  const github = useQuery({ ...GITHUB_QUERY, enabled: tab !== "github" });
+  const work = workNow(overview, areas.data, cms.data, github.data, now);
+  const tabs: [Tab, string, ReactNode][] = [
+    ["preview", "预览站", <IconRocket key="i" size={16} />],
+    ["production", "正式站", <IconServer key="i" size={16} />],
+    ["checks", "检查", <IconChecklist key="i" size={16} />],
+    ["cms", "CMS 部署", <IconCloud key="i" size={16} />],
+    ["github", "GitHub 构建", <IconBrandGithub key="i" size={16} />],
+  ];
+  return (
+    <Tabs value={tab} onChange={(v) => v && setTab(v as Tab)} keepMounted={false}>
+      <Tabs.List mb="md">
+        {tabs.map(([value, name, icon]) => (
+          <Tabs.Tab
+            key={value}
+            value={value}
+            leftSection={icon}
+            {...(work.some((w) => w.tab === value) && {
+              rightSection: <RunningBadge testId={`running-${value}`} />,
+            })}
+            data-testid={`tab-${value}`}
+          >
+            {name}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      <GoingOnStrip work={work} now={now} onOpen={setTab} />
+      <Tabs.Panel value="preview">
+        <EnvTab env="preview" overview={overview} now={now} />
+      </Tabs.Panel>
+      <Tabs.Panel value="production">
+        <EnvTab env="production" overview={overview} now={now} />
+      </Tabs.Panel>
+      <Tabs.Panel value="checks">
+        <ChecksTab overview={overview} now={now} />
+      </Tabs.Panel>
+      <Tabs.Panel value="cms">
+        <CmsTab now={now} />
+      </Tabs.Panel>
+      <Tabs.Panel value="github">
+        <GithubTab now={now} />
+      </Tabs.Panel>
+    </Tabs>
+  );
+}
+
 function Monitor() {
   const now = useNow();
   const overview = useQuery({
@@ -204,42 +260,7 @@ function Monitor() {
         ) : overview.error ? (
           <Alert color="red">现在读不到监控的数据：{(overview.error as Error).message}</Alert>
         ) : (
-          overview.data && (
-            <Tabs defaultValue="preview" keepMounted={false}>
-              <Tabs.List mb="lg">
-                <Tabs.Tab value="preview" leftSection={<IconRocket size={16} />}>
-                  预览站
-                </Tabs.Tab>
-                <Tabs.Tab value="production" leftSection={<IconServer size={16} />}>
-                  正式站
-                </Tabs.Tab>
-                <Tabs.Tab value="checks" leftSection={<IconChecklist size={16} />}>
-                  检查
-                </Tabs.Tab>
-                <Tabs.Tab value="cms" leftSection={<IconCloud size={16} />}>
-                  CMS 部署
-                </Tabs.Tab>
-                <Tabs.Tab value="github" leftSection={<IconBrandGithub size={16} />}>
-                  GitHub 构建
-                </Tabs.Tab>
-              </Tabs.List>
-              <Tabs.Panel value="preview">
-                <EnvTab env="preview" overview={overview.data} now={now} />
-              </Tabs.Panel>
-              <Tabs.Panel value="production">
-                <EnvTab env="production" overview={overview.data} now={now} />
-              </Tabs.Panel>
-              <Tabs.Panel value="checks">
-                <ChecksTab overview={overview.data} now={now} />
-              </Tabs.Panel>
-              <Tabs.Panel value="cms">
-                <CmsTab now={now} />
-              </Tabs.Panel>
-              <Tabs.Panel value="github">
-                <GithubTab now={now} />
-              </Tabs.Panel>
-            </Tabs>
-          )
+          overview.data && <MonitorTabs overview={overview.data} now={now} />
         )}
       </Stack>
     </Container>

@@ -14,13 +14,41 @@ import { AREA_WORDS, HEALTH_WORDS, JOB_WORDS, STATE_WORDS } from "@/lib/words";
 /** The company's state colours (its tokens: site-tokens.css), never a colour written here; a state never colour alone. */
 export type Tone = "success" | "warning" | "danger" | "info" | "muted";
 
-export function ToneBadge({ tone, icon, children }: { tone: Tone; icon?: ReactNode; children: ReactNode }) {
+export function ToneBadge({
+  tone,
+  icon,
+  size,
+  children,
+}: {
+  tone: Tone;
+  icon?: ReactNode;
+  size?: "xs" | "sm";
+  children: ReactNode;
+}) {
   const fg = tone === "muted" ? "var(--t-text-secondary)" : `var(--t-${tone})`;
   const bg = tone === "muted" ? "var(--t-inset)" : `var(--t-${tone}-soft)`;
   return (
-    <Badge variant="light" leftSection={icon} styles={{ root: { background: bg, color: fg } }}>
+    <Badge variant="light" size={size} leftSection={icon} styles={{ root: { background: bg, color: fg } }}>
       {children}
     </Badge>
+  );
+}
+
+/**
+ * 运行中 beside a tab's name (the owner, 2026-12-05: 「添加正在运行的标签」): something goes on in it now; its words in
+ * the tab's name, so a screen reader says them too; the pulsing dot is the page's (cy-dot, still for less motion).
+ */
+export function RunningBadge({ testId }: { testId?: string }) {
+  return (
+    <span data-testid={testId}>
+      <ToneBadge
+        tone="info"
+        size="xs"
+        icon={<span className="cy-dot" aria-hidden style={{ width: 6, height: 6 }} />}
+      >
+        运行中
+      </ToneBadge>
+    </span>
   );
 }
 

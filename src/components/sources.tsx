@@ -7,7 +7,7 @@ import type { ActionRun, CmsDeployment, Source, State } from "@/lib/types";
 import { ENV_NAMES, span, when } from "@/lib/words";
 import { StateBadge, ToneBadge } from "./bits";
 
-const CMS_ACTIONS: Record<string, string> = {
+export const CMS_ACTIONS: Record<string, string> = {
   preview: "推到预览站",
   back: "退回",
   production: "推到正式站",
@@ -17,16 +17,23 @@ const CMS_ACTIONS: Record<string, string> = {
   release: "建版本",
 };
 
+export type CmsAnswer = Source<{ items: CmsDeployment[] }>;
+export type GithubAnswer = Source<{ runs: ActionRun[] }>;
+
+/** Whether the CMS deploys now. */
+const cmsBusy = (d?: CmsAnswer) => !!d && "items" in d && d.items.some((x) => x.status === "running");
+
+/** The CMS's deployments, read every 3 seconds while one goes on, else every 10: its tab's, and the 正在进行 strip's. */
+export const CMS_QUERY = {
+  queryKey: ["cms"],
+  queryFn: () => ops<CmsAnswer>("/cms"),
+  refetchInterval: (q: { state: { data?: CmsAnswer | undefined } }) =>
+    cmsBusy(q.state.data) ? 3_000 : 10_000,
+};
+
 /** The CMS's own deployments (its builds of the preview, its pushes to production), each with its log's end. */
 export function CmsTab({ now }: { now: number }) {
-  const cms = useQuery({
-    queryKey: ["cms"],
-    queryFn: () => ops<Source<{ items: CmsDeployment[] }>>("/cms"),
-    refetchInterval: (q) =>
-      q.state.data && "items" in q.state.data && q.state.data.items.some((d) => d.status === "running")
-        ? 3_000
-        : 10_000,
-  });
+  const cms = useQuery(CMS_QUERY);
   const d = cms.data;
   if (!d) return null;
   if ("error" in d) return <Alert color="red">现在读不到 CMS 的部署记录：{d.error}</Alert>;
@@ -62,20 +69,23 @@ export function CmsTab({ now }: { now: number }) {
   );
 }
 
-const ghState = (r: { status: string; conclusion: string | null }): State =>
+export const ghState = (r: { status: string; conclusion: string | null }): State =>
   r.status !== "completed"
     ? "running"
     : r.conclusion === "success" || r.conclusion === "skipped"
       ? "done"
       : "failed";
 
+/** GitHub Actions' last runs, read every 20 seconds: its tab's, and the 正在进行 strip's (going-on.tsx). */
+export const GITHUB_QUERY = {
+  queryKey: ["github"],
+  queryFn: () => ops<GithubAnswer>("/github"),
+  refetchInterval: 20_000,
+};
+
 /** GitHub Actions: each repository's last builds; one going on shows its jobs and how many of their steps are done. */
 export function GithubTab({ now }: { now: number }) {
-  const gh = useQuery({
-    queryKey: ["github"],
-    queryFn: () => ops<Source<{ runs: ActionRun[] }>>("/github"),
-    refetchInterval: 20_000,
-  });
+  const gh = useQuery(GITHUB_QUERY);
   const d = gh.data;
   if (!d) return null;
   if ("error" in d) return <Alert color="red">现在读不到 GitHub 的构建记录：{d.error}</Alert>;

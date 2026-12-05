@@ -1,6 +1,6 @@
 // The preview monitor's answers on 2026-12-05 (禄命秘解 S93 WP93.2's five checks, read as this computer's deploy
 // session; each area's "totals" and each check's "taken" left out, the page reads neither): the tests' fixtures.
-import type { CheckAreas, ChecksPage } from "./types";
+import type { Check, CheckAreas, ChecksPage, Overview } from "./types";
 
 export const AREAS: CheckAreas = {
   counted_at: null,
@@ -287,4 +287,40 @@ export const CHECKS: ChecksPage = {
   all: 5,
   page: 1,
   per_page: 10,
+};
+
+/** The overview as the tests start from: the runner online and running checks, nothing going on. */
+export const overview = (over: Partial<Overview> = {}): Overview => ({
+  agent: { at: "2026-12-05T05:59:58.000Z", stale: false },
+  online: true,
+  runner: { machine: "DESKTOP-FV71413", seen: "2026-12-05T05:59:57.000Z", repos: [], checks: true },
+  job: null,
+  deploys: { allowed: true, production: true },
+  envs: { preview: { services: [], running: null }, production: { services: [], running: null } },
+  ...over,
+});
+
+/** 9e932d2f as it was a minute in: website-cms going on, 8 of its 13 files done. */
+export const going: Check = (() => {
+  const c = CHECKS.items.find((x) => x.id.startsWith("9e932d2f"))!;
+  const { ended: _e, secs: _s, ...rest } = c;
+  const { ended: _ae, secs: _as, ...a } = c.areas[0]!;
+  return { ...rest, state: "running", areas: [{ ...a, state: "running" }] };
+})();
+
+/** The CMS deploying the preview, 30 seconds in. */
+export const CMS_RUNNING = {
+  configured: true as const,
+  items: [
+    {
+      id: 9,
+      env: "preview",
+      action: "preview",
+      status: "running" as const,
+      by: "editor",
+      files: 3,
+      started_at: "2026-12-05T05:59:30.000Z",
+      log: [],
+    },
+  ],
 };

@@ -1,9 +1,23 @@
 "use client";
-import { Alert, Button, Card, Grid, Group, Modal, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import {
+  Accordion,
+  Alert,
+  Box,
+  Button,
+  Card,
+  Chip,
+  Grid,
+  Group,
+  Modal,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconAlertTriangle, IconChecklist, IconListDetails } from "@tabler/icons-react";
+import { IconAlertTriangle, IconChecklist, IconFolder, IconListDetails } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { ops } from "@/lib/api";
 import { areaProgressOf, checkProgressOf } from "@/lib/check-progress";
 import { useGlide } from "@/lib/glide";
@@ -14,7 +28,7 @@ import { Commits, Heading, Output, Wake } from "./deploy";
 import { RecordsList } from "./records-list";
 import { Figure, OverallBar, StageRing } from "./run-card";
 import { problem, RUNNER_OLD, StopButton, type StopWords } from "./stop";
-import { TickGrid } from "./tick-grid";
+import { AllBox, TickGrid } from "./tick-grid";
 
 /**
  * 检查 (禄命秘解's tech plan S93; the owner, 2026-11-29: 「harness test可以做一个单独的progress监控提供给monitor吗」,
@@ -61,9 +75,22 @@ export function whyNotCheck(o: Overview, a: CheckAreas, picked: number): string 
   return undefined;
 }
 
+/**
+ * The areas and the check going on, read every 2 seconds while a check goes on or one asked for waits (as the deploy's
+ * job card), else every 15: the tab's, and the tab's 运行中.
+ */
+export const checkAreasQuery = (overview: Overview) => ({
+  queryKey: ["check-areas"],
+  queryFn: () => ops<CheckAreas>("/checks/areas"),
+  refetchInterval: (x: { state: { data?: CheckAreas | undefined } }) =>
+    x.state.data?.check || overview.job?.kind === "check" ? 2_000 : 15_000,
+});
+
+type Areas = CheckAreas["items"];
+
 /** Each repository's areas, in the runner's order. */
-function byRepo(items: CheckAreas["items"]) {
-  const repos: { repo: string; items: CheckAreas["items"] }[] = [];
+function byRepo(items: Areas) {
+  const repos: { repo: string; items: Areas }[] = [];
   for (const i of items) {
     const r = repos.find((x) => x.repo === i.repo);
     if (r) r.items.push(i);
@@ -72,31 +99,192 @@ function byRepo(items: CheckAreas["items"]) {
   return repos;
 }
 
+/**
+ * 确定 on the repositories picked (the owner, 2026-12-05: 「可以提前选择各种不同的服务，然后选择accept之后才渲染下面部分内容」):
+ * those shown, in the runner's order; the areas ticked in them alone (an area hidden is never run unseen); the one
+ * section open when one repository is picked, else all closed (「内容需要添加expandable」).
+ */
+export function confirmRepos(picked: ReadonlySet<string>, items: Areas, chosen: ReadonlySet<string>) {
+  const repos = byRepo(items)
+    .map((r) => r.repo)
+    .filter((r) => picked.has(r));
+  return {
+    repos,
+    chosen: new Set([...chosen].filter((k) => repos.some((r) => k.startsWith(`${r}/`)))),
+    open: repos.length === 1 ? repos : [],
+  };
+}
+
+/** A repository's areas' last results, counted: 通过 2 · 已停止 1 · 还没运行过 1. */
+function lastOf(items: Areas) {
+  const count = new Map<string, number>();
+  for (const i of items) {
+    const w = i.last ? AREA_WORDS[i.last.state] : "还没运行过";
+    count.set(w, (count.get(w) ?? 0) + 1);
+  }
+  return [...count].map(([w, n]) => `${w} ${n}`).join(" · ");
+}
+
+/** Step ① of the 检查 card: the repositories to show, each with its count of areas, or 全部; then 确定 (when it changes). */
+function RepoPick({
+  items,
+  picked,
+  onPick,
+  shown,
+  onConfirm,
+}: {
+  items: Areas;
+  picked: ReadonlySet<string>;
+  onPick: (picked: Set<string>) => void;
+  shown?: readonly string[] | undefined;
+  onConfirm: () => void;
+}) {
+  const repos = byRepo(items);
+  const every = repos.every((r) => picked.has(r.repo));
+  const same = !!shown && shown.length === picked.size && shown.every((r) => picked.has(r));
+  return (
+    <Group gap="xs" wrap="wrap" data-testid="repo-pick">
+      <Chip
+        checked={every}
+        onChange={() => onPick(new Set(every ? [] : repos.map((r) => r.repo)))}
+        data-testid="repos-all"
+      >
+        全部 · {items.length} 个区
+      </Chip>
+      <Chip.Group multiple value={[...picked]} onChange={(v) => onPick(new Set(v))}>
+        {repos.map((r) => (
+          <Chip key={r.repo} value={r.repo} data-testid={`repo-${r.repo}`}>
+            {r.repo} · {r.items.length} 个区
+          </Chip>
+        ))}
+      </Chip.Group>
+      <Button size="xs" disabled={picked.size === 0 || same} onClick={onConfirm} data-testid="repos-ok">
+        确定
+      </Button>
+    </Group>
+  );
+}
+
+/**
+ * Step ② of the 检查 card: each repository picked a section that opens and closes ([open]); its header its name, how
+ * many areas and their last results, and 全选 with its count beside it (outside the button that opens it); inside, its
+ * areas to tick, each a card (TickGrid boxed; [onChoose] the superadmin's).
+ */
+export function RepoAreas({
+  items,
+  repos,
+  open,
+  onOpen,
+  chosen,
+  onChoose,
+  now,
+}: {
+  items: Areas;
+  repos: readonly string[];
+  open: string[];
+  onOpen: (open: string[]) => void;
+  chosen: ReadonlySet<string>;
+  onChoose?: (repo: string, keys: string[]) => void;
+  now: number;
+}) {
+  return (
+    <Accordion
+      multiple
+      variant="separated"
+      value={open}
+      onChange={onOpen}
+      styles={{ item: { marginTop: "var(--mantine-spacing-md)" } }}
+      data-testid="repo-areas"
+    >
+      {byRepo(items)
+        .filter((r) => repos.includes(r.repo))
+        .map(({ repo, items }) => {
+          const choose = onChoose && ((keys: string[]) => onChoose(repo, keys));
+          return (
+            <Accordion.Item key={repo} value={repo} data-testid={`areas-${repo}`}>
+              <Group gap={0} wrap="wrap" align="center">
+                <Accordion.Control data-testid={`areas-open-${repo}`} style={{ flex: "1 1 260px" }}>
+                  <Stack gap={2}>
+                    <Group gap="xs" wrap="nowrap">
+                      <IconFolder size={18} color="var(--t-accent)" style={{ flexShrink: 0 }} />
+                      <Text fw={700} fz="md">
+                        {repo}
+                      </Text>
+                      <Text size="xs" c="var(--t-text-muted)" className="cy-digits">
+                        {items.length} 个区
+                      </Text>
+                    </Group>
+                    <Text size="xs" c="var(--t-text-secondary)" className="cy-digits">
+                      上次：{lastOf(items)}
+                    </Text>
+                  </Stack>
+                </Accordion.Control>
+                <Box px="md" py="xs">
+                  <AllBox
+                    keys={items.map(keyOf)}
+                    chosen={chosen}
+                    onChoose={choose}
+                    testId={`areas-all-${repo}`}
+                  />
+                </Box>
+              </Group>
+              <Accordion.Panel>
+                <TickGrid
+                  items={items}
+                  keyOf={keyOf}
+                  chosen={chosen}
+                  {...(choose && { onChoose: choose })}
+                  head={false}
+                  boxed
+                  testId={`areas-grid-${repo}`}
+                  allTestId={`areas-all-${repo}`}
+                  itemTestId={(k) => `area-${k}`}
+                  label={(item) => <AreaLabel item={item} now={now} />}
+                />
+              </Accordion.Panel>
+            </Accordion.Item>
+          );
+        })}
+    </Accordion>
+  );
+}
+
 /** An area's test files and steps: 13 个测试文件 · 2 步. */
 const sizeOf = (files: number, steps: number) =>
   [files > 0 && `${files} 个测试文件`, steps > 0 && `${steps} 步`].filter(Boolean).join(" · ") ||
   "数量还不知道";
 
-/** An area to tick: its name, its last result and when, how long it took, its size. */
-function AreaLabel({ item, now }: { item: CheckAreas["items"][number]; now: number }) {
+/**
+ * An area to tick, in its card (2026-12-05: 「更加有序间隔明了」): its name with its last result at the line's end, then a
+ * quieter line of its size, when, how long it took, how far a run that didn't pass got (each a piece that never breaks).
+ */
+function AreaLabel({ item, now }: { item: Areas[number]; now: number }) {
   const last = item.last;
+  const pieces = [
+    sizeOf(item.files, item.steps),
+    last && `${ago(last.at, now)}`,
+    last?.secs !== undefined && `用时 ${span(last.secs * 1000)}`,
+    last && last.state !== "passed" && last.files > 0 && `做完 ${last.files_done}/${last.files} 个文件`,
+  ].filter((x): x is string => !!x);
   return (
-    <Group gap={6} wrap="wrap" component="span">
-      <Text size="sm" fw={600} component="span">
-        {item.area}
+    <Stack gap={4} component="span">
+      <Group gap="xs" wrap="nowrap" justify="space-between" component="span">
+        <Text size="sm" fw={600} component="span" truncate title={item.area}>
+          {item.area}
+        </Text>
+        <span style={{ flexShrink: 0 }}>
+          {last ? <CheckBadge state={last.state} /> : <ToneBadge tone="muted">还没运行过</ToneBadge>}
+        </span>
+      </Group>
+      <Text size="xs" c="var(--t-text-muted)" component="span" className="cy-digits">
+        {pieces.map((p, i) => (
+          <Fragment key={p}>
+            {i > 0 && " · "}
+            <span style={{ whiteSpace: "nowrap" }}>{p}</span>
+          </Fragment>
+        ))}
       </Text>
-      {last ? <CheckBadge state={last.state} /> : <ToneBadge tone="muted">还没运行过</ToneBadge>}
-      <Text size="xs" c="var(--t-text-secondary)" component="span" className="cy-digits">
-        {[
-          sizeOf(item.files, item.steps),
-          last && `${ago(last.at, now)}`,
-          last?.secs !== undefined && `用时 ${span(last.secs * 1000)}`,
-          last && last.state !== "passed" && `做完 ${last.files_done}/${last.files} 个文件`,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </Text>
-    </Group>
+    </Stack>
   );
 }
 
@@ -140,7 +328,7 @@ function AreaFailure({ a }: { a: AreaRun }) {
 }
 
 /** What is going on in a check: the area, its gate and nested step, the file last done. */
-function goingOn(check: Check) {
+export function goingOn(check: Check) {
   const a = check.areas.find((x) => x.state === "running");
   if (!a) return undefined;
   return {
@@ -413,14 +601,13 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
   const [mine, setMine] = useState<string>();
   const [watched, setWatched] = useState<string>();
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
+  // Step ①: the repositories picked, and those shown once 确定 (none before: step ② waits), their sections open.
+  const [picking, setPicking] = useState<Set<string>>(() => new Set());
+  const [repos, setRepos] = useState<string[]>();
+  const [open, setOpen] = useState<string[]>([]);
   const [asking, ask] = useDisclosure(false);
   const hideMine = useCallback(() => setMine(undefined), []);
-  const areas = useQuery({
-    queryKey: ["check-areas"],
-    queryFn: () => ops<CheckAreas>("/checks/areas"),
-    // Every 2 seconds while a check goes on or one asked for waits, as the deploy's job card; else every 15.
-    refetchInterval: (x) => (x.state.data?.check || overview.job?.kind === "check" ? 2_000 : 15_000),
-  });
+  const areas = useQuery(checkAreasQuery(overview));
   const a = areas.data;
   const going = a?.check;
   // The check going on stays on the page once it ends (收起 takes it away), read once more as it ended.
@@ -491,49 +678,71 @@ export function ChecksTab({ overview, now }: { overview: Overview; now: number }
           </Group>
           <Grid gap="xl">
             <Grid.Col span={{ base: 12, md: r ? 7 : 12 }}>
-              <Heading
-                title="要检查的区"
-                line={
-                  a.counted_at
-                    ? "每个区单独运行，一个接一个；进度按测试文件数算。没勾的区保留上次的结果。"
-                    : "部署电脑的 runner 还没有报告各区的测试文件数：下面只列出运行过的区。"
-                }
-              />
               {a.items.length === 0 ? (
                 <Text size="sm" c="var(--t-text-secondary)" data-testid="areas-none">
                   还没有可以列出的区。
                 </Text>
               ) : (
-                <Stack gap="lg">
-                  {byRepo(a.items).map(({ repo, items }) => (
-                    <Stack key={repo} gap={6} data-testid={`areas-${repo}`}>
-                      <Text size="sm" fw={700} className="cy-mono">
-                        {repo}
-                      </Text>
-                      <TickGrid
-                        items={items}
-                        keyOf={keyOf}
+                <Stack gap="xl">
+                  <Box>
+                    <Heading
+                      title="① 选择仓库"
+                      line="先选要检查的仓库（可以选全部），按「确定」后在下面列出它们的区。"
+                    />
+                    <RepoPick
+                      items={a.items}
+                      picked={picking}
+                      onPick={setPicking}
+                      shown={repos}
+                      onConfirm={() => {
+                        const c = confirmRepos(picking, a.items, chosen);
+                        setRepos(c.repos);
+                        setChosen(c.chosen);
+                        setOpen(c.open);
+                      }}
+                    />
+                  </Box>
+                  <Box>
+                    <Heading
+                      title="② 勾选要检查的区"
+                      line={
+                        a.counted_at
+                          ? "每个区单独运行，一个接一个；进度按测试文件数算。没勾的区保留上次的结果。点仓库展开或收起。"
+                          : "部署电脑的 runner 还没有报告各区的测试文件数：下面只列出运行过的区。"
+                      }
+                    />
+                    {repos?.length ? (
+                      <RepoAreas
+                        items={a.items}
+                        repos={repos}
+                        open={open}
+                        onOpen={setOpen}
                         chosen={chosen}
                         {...(a.allowed && {
-                          onChoose: (keys: string[]) =>
+                          onChoose: (repo: string, keys: string[]) =>
                             setChosen(
                               new Set([...[...chosen].filter((k) => !k.startsWith(`${repo}/`)), ...keys]),
                             ),
                         })}
-                        testId={`areas-grid-${repo}`}
-                        allTestId={`areas-all-${repo}`}
-                        itemTestId={(k) => `area-${k}`}
-                        label={(item) => <AreaLabel item={item} now={now} />}
+                        now={now}
                       />
-                    </Stack>
-                  ))}
+                    ) : (
+                      <Text size="sm" c="var(--t-text-secondary)" data-testid="areas-wait">
+                        选好仓库、按「确定」后，这里列出它们的区。
+                      </Text>
+                    )}
+                  </Box>
                 </Stack>
               )}
             </Grid.Col>
             {r && (
               <Grid.Col span={{ base: 12, md: 5 }}>
                 <Heading title="各仓库的提交" line="检查用各仓库已经提交的版本，没提交的改动不会带上。" />
-                <Commits repos={r.repos} now={now} live />
+                <Commits
+                  repos={repos?.length ? r.repos.filter((x) => repos.includes(x.name)) : r.repos}
+                  now={now}
+                  live
+                />
               </Grid.Col>
             )}
           </Grid>

@@ -65,10 +65,22 @@ describe("the dictionaries", () => {
     expect(e.stepTitle({ ...base, kind: "exec", group: "g", script: "rebuild-sites" })).toBe(
       "Rebuild the website and CMS preview",
     );
-    // A local step says itself, as the deploy said it (the server's words).
+    // A local step says itself, as the deploy said it (the server's words), in the reader's language (2026-12-05);
+    // a run from before the English words keeps its Chinese.
     expect(e.stepTitle({ ...base, kind: "local", group: "PC", name: "备份正式数据库" })).toBe(
       "备份正式数据库",
     );
+    const both = {
+      ...base,
+      kind: "local",
+      group: "PC",
+      name: "构建并发送 App 镜像 57.2.0",
+      name_en: "Build and send the app image 57.2.0",
+    } as const;
+    expect([e.stepTitle(both), WORDS.zh.stepTitle(both)]).toEqual([
+      "Build and send the app image 57.2.0",
+      "构建并发送 App 镜像 57.2.0",
+    ]);
     expect(e.serviceName("x", "new")).toBe("new");
     expect([e.categoryName("health"), e.categoryName("cmsapi"), WORDS.zh.categoryName("prep")]).toEqual([
       "Health checks",

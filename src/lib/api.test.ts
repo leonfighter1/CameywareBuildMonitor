@@ -50,6 +50,26 @@ it("a refresh that got no answer keeps the session; one auth refused ends it", a
   );
   expect(await ops("/overview").catch((e: unknown) => e)).toBeInstanceOf(Unreachable);
   expect(session.get()).toBeDefined();
+  // 2026-12-05, auth restarting in a deploy: the monitor's 503 auth_unavailable, and a refresh answered 502 or 503,
+  // keep the session (tried again by the next refetch).
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ title: "auth isn't answering: try again", code: "auth_unavailable" }), {
+        status: 503,
+      }),
+    ),
+  );
+  expect(await ops("/overview").catch((e: unknown) => e)).toMatchObject({
+    status: 503,
+    code: "auth_unavailable",
+  });
+  expect(session.get()).toBeDefined();
+  for (const status of [502, 503]) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(answer(401)).mockResolvedValueOnce(answer(status)));
+    expect(await ops("/overview").catch((e: unknown) => e)).toMatchObject({ status });
+    expect(session.get()).toBeDefined();
+  }
   // 401, then auth refuses the refresh: signed out.
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(answer(401)).mockResolvedValueOnce(answer(401)));
   await ops("/overview").catch(() => undefined);

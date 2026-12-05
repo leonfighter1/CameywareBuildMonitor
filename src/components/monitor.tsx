@@ -222,6 +222,8 @@ function Monitor() {
         : 15_000,
   });
   const forbidden = overview.error instanceof ApiError && overview.error.status === 403;
+  // Auth restarting (a deploy, 2026-12-05): the monitor can't check the session a moment; the last data stays, said so.
+  const authAway = overview.error instanceof ApiError && overview.error.code === "auth_unavailable";
   const agent = overview.data?.agent;
   // This page's own commit (set by the deploy that built it, S84) against the one the preview runs now: a page left
   // open after a newer one went out asks to be reloaded (2026-11-27: a deploy asked from the old page had no parts).
@@ -266,9 +268,14 @@ function Monitor() {
             </Group>
           </Alert>
         )}
+        {authAway && (
+          <Alert color="yellow" data-testid="auth-away">
+            {w.header.authAway}
+          </Alert>
+        )}
         {forbidden ? (
           <Alert color="red">{w.header.forbidden}</Alert>
-        ) : overview.error ? (
+        ) : overview.error && !authAway ? (
           <Alert color="red">{w.header.noData((overview.error as Error).message)}</Alert>
         ) : (
           overview.data && <MonitorTabs overview={overview.data} now={now} />

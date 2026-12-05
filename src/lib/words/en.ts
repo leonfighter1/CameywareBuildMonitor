@@ -136,6 +136,8 @@ export const en: Dict = {
     restart: (service: string) => `Restart ${service}`,
     run: (script: string) => `Run ${script}`,
     container: (service: string) => `${service}: waiting for its health check`,
+    // A run from before the deploys said their steps in English: its Chinese words.
+    local: (s) => s.name_en ?? s.name ?? "",
     scripts: {
       "rebuild-sites": "Rebuild the website and CMS preview",
       "take-site": "Take the website's code",
@@ -178,6 +180,8 @@ export const en: Dict = {
     reload: "Reload",
     forbidden: "This account isn't a site admin or superadmin, so it can't view the build monitor.",
     noData: (m: string) => `Can't read the monitor's data right now: ${m}`,
+    authAway:
+      "The accounts service is restarting (a deploy). Trying again shortly; no need to sign in again.",
   },
   tabs: { checks: "Checks", cms: "CMS deploys", github: "GitHub builds" },
   envTab: { services: "Services", records: "History", runs: "All deploys", jobs: "From this page" },

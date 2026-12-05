@@ -132,7 +132,10 @@ export async function takeHandoff() {
 }
 
 let refreshing: Promise<boolean> | undefined;
-/** A new pair for the old, once at a time; false (and signed out) when the session has ended. */
+/**
+ * A new pair for the old, once at a time; false (and signed out) when the session has ended. Auth away (a 5xx: restarting
+ * in a deploy) is not its end either: kept, the call said as it failed, asked again by the next refetch (2026-12-05).
+ */
 function refresh(): Promise<boolean> {
   refreshing ??= (async () => {
     const t = session.get();
@@ -142,7 +145,7 @@ function refresh(): Promise<boolean> {
       return true;
     } catch (e) {
       // No answer is not the session's end (Unreachable): kept for the reload.
-      if (e instanceof Unreachable) throw e;
+      if (e instanceof Unreachable || (e instanceof ApiError && e.status >= 500)) throw e;
       session.set(undefined);
       return false;
     } finally {
@@ -154,7 +157,7 @@ function refresh(): Promise<boolean> {
 
 /**
  * GET /ops/v1[path] as the signed-in reader, or POST it when there's a [body] (a deploy asked for or stopped: S83); an
- * ended session signs out.
+ * ended session signs out. A 503 (auth_unavailable: auth restarting) keeps the session: an ApiError to try again.
  */
 export const ops = <T>(path: string, body?: unknown) => asked<T>(`/ops/v1${path}`, body);
 

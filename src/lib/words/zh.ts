@@ -125,6 +125,8 @@ export const zh = {
     restart: (service: string) => `重启 ${service}`,
     run: (script: string) => `运行 ${script}`,
     container: (service: string) => `${service}：等健康检查通过`,
+    /** A step on the deploying computer: its words as the deploy said them, in this language. */
+    local: (s: { name?: string; name_en?: string }): string => s.name ?? "",
     scripts: { "rebuild-sites": "重建官网和 CMS 预览", "take-site": "接收官网的代码" },
   },
 
@@ -163,6 +165,7 @@ export const zh = {
     reload: "刷新",
     forbidden: "这个账号不是网站管理员或超级管理员，不能查看部署监控。",
     noData: (m: string) => `现在读不到监控的数据：${m}`,
+    authAway: "账号服务正在重启（部署中），稍后自动重试，不需要重新登录。",
   },
   tabs: { checks: "检查", cms: "CMS 部署", github: "GitHub 构建" },
   envTab: { services: "服务", records: "记录", runs: "部署记录", jobs: "从页面发起的部署" },

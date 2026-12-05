@@ -31,8 +31,9 @@ export interface Step {
   bytes?: number;
   expect?: number;
   speed?: number;
-  /** A local step's words (S80). */
+  /** A local step's words (S80), in 简体中文; [name_en] in English (2026-12-05; older runs have none). */
   name?: string;
+  name_en?: string;
   /** Its category (S86): a part (PART_KEYS), health (健康检查) or prep (准备); none for the rest. */
   part?: string;
 }

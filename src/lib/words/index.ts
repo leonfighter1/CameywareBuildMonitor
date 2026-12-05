@@ -64,7 +64,7 @@ function words(d: Dict) {
     cmsAction: (a: string) => named(d.cms.actions, a),
     /** A deploy's category under its ring (S86): 健康检查, 准备, the app's short name, else its part's. */
     categoryName: (c: string) => (c in d.categories ? named(d.categories, c) : partName(c)),
-    /** What a step does, in a few words (a local step: its own, as the deploy said it). */
+    /** What a step does, in a few words (a local step: its own, as the deploy said it, in this language). */
     stepTitle(s: Step): string {
       switch (s.kind) {
         case "upload":
@@ -83,7 +83,7 @@ function words(d: Dict) {
         case "container":
           return d.step.container(serviceName(s.group, s.service ?? ""));
         case "local":
-          return s.name ?? "";
+          return d.step.local(s);
       }
     },
   };

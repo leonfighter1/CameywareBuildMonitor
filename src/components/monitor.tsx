@@ -17,7 +17,7 @@ import { useInterval } from "@mantine/hooks";
 import { IconBrandGithub, IconChecklist, IconCloud, IconRocket, IconServer } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { ApiError, ops, session, signIn, takeHandoff } from "@/lib/api";
+import { ApiError, ops, session, signIn, takeHandoff, Unreachable } from "@/lib/api";
 import type { Env, Overview } from "@/lib/types";
 import { ago } from "@/lib/words";
 import { RunningBadge, ToneBadge } from "./bits";
@@ -60,7 +60,11 @@ function SignIn() {
                     ? "这个账号需要人机验证：请先在官网登录一次，再回来登录。"
                     : x instanceof ApiError && x.status === 401
                       ? "账号或密码不对。"
-                      : "现在登录不了，请稍后再试。",
+                      : x instanceof Unreachable
+                        ? x.reloading
+                          ? "连不上服务器，正在刷新页面……"
+                          : "连不上服务器：Cloudflare 的访问凭证可能过期了，请按 Ctrl+F5 刷新页面再登录。"
+                        : "现在登录不了，请稍后再试。",
                 ),
               )
               .finally(() => setBusy(false));

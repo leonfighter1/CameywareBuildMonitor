@@ -57,8 +57,48 @@ export class ApiError extends Error {
   }
 }
 
+/** When the page last reloaded itself for Cloudflare Access (sessionStorage), so it never does twice in 5 minutes. */
+const RELOADED = "cameyware-build-monitor.access-reload";
+
+/**
+ * A call that never got an answer: the network, or (on the preview) Cloudflare Access's pass in this browser expired, so
+ * the call was sent to Access's sign-in, which the browser blocks. Not the session's end: the page reloads once (Access
+ * renews its pass on a page load; the owner, 2026-12-05: a sign-in failed until Ctrl+F5) and says so.
+ */
+export class Unreachable extends Error {
+  readonly reloading: boolean;
+  constructor() {
+    super("unreachable");
+    let last = 0;
+    try {
+      last = Number(sessionStorage.getItem(RELOADED) ?? 0);
+    } catch {
+      // storage off: no reload
+      last = Date.now();
+    }
+    this.reloading = Date.now() - last > 5 * 60_000;
+    if (this.reloading) {
+      try {
+        sessionStorage.setItem(RELOADED, String(Date.now()));
+      } catch {
+        // storage off
+      }
+      window.location.reload();
+    }
+  }
+}
+
+/** fetch, with a call that got no answer as Unreachable. */
+async function call(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Unreachable();
+  }
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${root()}${path}`, {
+  const res = await call(`${root()}${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -100,7 +140,9 @@ function refresh(): Promise<boolean> {
       if (!t) return false;
       session.set(await post<Tokens>("/auth/v1/refresh", { refresh_token: t.refresh_token }));
       return true;
-    } catch {
+    } catch (e) {
+      // No answer is not the session's end (Unreachable): kept for the reload.
+      if (e instanceof Unreachable) throw e;
       session.set(undefined);
       return false;
     } finally {
@@ -126,7 +168,7 @@ async function asked<T>(path: string, body?: unknown): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const t = session.get();
     if (!t) throw new ApiError(401, "signed out");
-    const res = await fetch(`${root()}${path}`, {
+    const res = await call(`${root()}${path}`, {
       headers: {
         authorization: `Bearer ${t.access_token}`,
         ...(body !== undefined && { "content-type": "application/json" }),

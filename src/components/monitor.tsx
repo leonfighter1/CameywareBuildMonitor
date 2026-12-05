@@ -14,13 +14,14 @@ import {
   Title,
 } from "@mantine/core";
 import { useInterval } from "@mantine/hooks";
-import { IconBrandGithub, IconCloud, IconRocket, IconServer } from "@tabler/icons-react";
+import { IconBrandGithub, IconChecklist, IconCloud, IconRocket, IconServer } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, ops, session, signIn, takeHandoff } from "@/lib/api";
 import type { Env, Overview } from "@/lib/types";
 import { ago } from "@/lib/words";
 import { ToneBadge } from "./bits";
+import { ChecksTab } from "./checks";
 import { DeployPanel, JobsList } from "./deploy";
 import { RunCard } from "./run-card";
 import { RunsList } from "./runs-list";
@@ -170,7 +171,8 @@ function Monitor() {
               部署监控
             </Title>
             <Text size="sm" c="var(--t-text-secondary)">
-              服务器上正在做什么：上传、载入镜像、启动、健康检查、官网重建，以及 CMS 和 GitHub 的构建。
+              服务器上正在做什么：上传、载入镜像、启动、健康检查、官网重建，各仓库的检查，以及 CMS 和 GitHub
+              的构建。
             </Text>
           </Stack>
           <Group gap="sm">
@@ -211,6 +213,9 @@ function Monitor() {
                 <Tabs.Tab value="production" leftSection={<IconServer size={16} />}>
                   正式站
                 </Tabs.Tab>
+                <Tabs.Tab value="checks" leftSection={<IconChecklist size={16} />}>
+                  检查
+                </Tabs.Tab>
                 <Tabs.Tab value="cms" leftSection={<IconCloud size={16} />}>
                   CMS 部署
                 </Tabs.Tab>
@@ -223,6 +228,9 @@ function Monitor() {
               </Tabs.Panel>
               <Tabs.Panel value="production">
                 <EnvTab env="production" overview={overview.data} now={now} />
+              </Tabs.Panel>
+              <Tabs.Panel value="checks">
+                <ChecksTab overview={overview.data} now={now} />
               </Tabs.Panel>
               <Tabs.Panel value="cms">
                 <CmsTab now={now} />

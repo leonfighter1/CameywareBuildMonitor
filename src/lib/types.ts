@@ -100,14 +100,7 @@ export interface Overview extends Deploying {
   >;
 }
 
-export interface RunsPage {
-  items: Run[];
-  counts: Record<State, number>;
-  total: number;
-  all: number;
-  page: number;
-  per_page: number;
-}
+export type RunsPage = Page<State, Run>;
 
 export interface CmsDeployment {
   id: number;
@@ -163,11 +156,19 @@ export interface Runner {
   /** Each part's value at those heads (S84), what a deploy now would make it. */
   parts?: Record<string, string>;
   job?: string;
+  /** It runs checks (S93); one from before takes none (the monitor refuses them: runner_old). */
+  checks?: boolean;
 }
 
 export interface Job {
   id: string;
-  env: Env;
+  /** A deploy's environment (a check has none, S93). */
+  env?: Env;
+  /** A check of the harness's areas (S93); none: a deploy. */
+  kind?: "check";
+  /** The areas a check runs, as ticked; the check it made. */
+  areas?: AreaKey[];
+  check?: string;
   by: string;
   requested: string;
   state: JobState;
@@ -224,11 +225,99 @@ export interface Deploying {
   deploys: { allowed: boolean; production: boolean };
 }
 
-export interface JobsPage {
-  items: Job[];
-  counts: Record<JobState, number>;
+export type JobsPage = Page<JobState, Job>;
+
+/**
+ * The checks (禄命秘解 S93; services/build-monitor's src/checks.ts): the harness of the company's repositories run by
+ * area on the deploying computer, each area's progress by its test files done of all (a gate without test files is one
+ * step). A log kept 30 days, never deleted by hand.
+ */
+export type CheckState = "running" | "passed" | "failed" | "stopped";
+export type AreaState = "waiting" | "running" | "passed" | "failed" | "stopped" | "not_run";
+
+/** An area of a repository's harness (its .harness.json's "area"). */
+export interface AreaKey {
+  repo: string;
+  area: string;
+}
+
+export interface FileFailure {
+  file: string;
+  gate?: string;
+  failed: string[];
+  errors?: string[];
+}
+
+/** An area in a check: where it is, its files done of all and its steps, what failed. */
+export interface AreaRun extends AreaKey {
+  state: AreaState;
+  started?: string;
+  ended?: string;
+  secs?: number;
+  gates: string[];
+  /** The gate going on, and its nested step last heard. */
+  gate?: string;
+  step?: string;
+  last_file?: string;
+  files_done: number;
+  files: number;
+  /** Whether [files] is still the glob's estimate for a gate. */
+  estimate: boolean;
+  steps: number;
+  steps_done: number;
+  ended_gates: string[];
+  failures: FileFailure[];
+  failed_gate?: string;
+  /** A failure's key lines (harness-check's summary, redacted). */
+  lines?: string[];
+}
+
+export interface Check {
+  id: string;
+  state: CheckState;
+  by: string;
+  machine: Machine;
+  started: string;
+  ended?: string;
+  secs?: number;
+  areas: AreaRun[];
+  repos?: { name: string; head: string }[];
+  /** The page's job that ran it. */
+  job?: string;
+  pid?: number;
+  stopping?: boolean;
+  /** Ended by the monitor: silent too long. */
+  lost?: boolean;
+  seen: string;
+}
+
+/** An area's last result, kept for good. */
+export interface LastResult {
+  state: "passed" | "failed" | "stopped";
+  at: string;
+  secs?: number;
+  check: string;
+  files_done: number;
+  files: number;
+}
+
+/** GET /checks/areas: each repository's areas (the runner's count; null until it has counted), the check going on. */
+export interface CheckAreas {
+  counted_at: string | null;
+  items: (AreaKey & { files: number; steps: number; last: LastResult | null })[];
+  check: Check | null;
+  /** The superadmin: may run and stop checks. */
+  allowed: boolean;
+}
+
+/** A page of records (runs, jobs, checks): by state with each one's count, how many match, how many in all. */
+export interface Page<S extends string, T> {
+  items: T[];
+  counts: Record<S, number>;
   total: number;
   all: number;
   page: number;
   per_page: number;
 }
+
+export type ChecksPage = Page<CheckState, Check>;

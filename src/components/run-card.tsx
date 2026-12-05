@@ -1,6 +1,7 @@
 "use client";
 import { Button, Card, Group, Progress, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import type { ReactNode } from "react";
 import { IconCircleCheck, IconCircleX, IconListDetails } from "@tabler/icons-react";
 import { useGlide } from "@/lib/glide";
 import { progressOf, type CategoryProgress } from "@/lib/progress";
@@ -50,8 +51,8 @@ function StepMark({ step }: { step: Step }) {
   );
 }
 
-/** A figure under its name: 已用时, 通常, 预计还要. */
-function Figure({ name, value, accent }: { name: string; value: string; accent?: boolean }) {
+/** A figure under its name: 已用时, 通常, 预计还要 (a check's: 已用时, 正在). */
+export function Figure({ name, value, accent }: { name: string; value: string; accent?: boolean }) {
   return (
     <Stack gap={0}>
       <Text size="xs" c="var(--t-text-muted)">
@@ -117,26 +118,7 @@ export function RunCard({
             )}
           </Group>
         </Group>
-        <Stack gap={6}>
-          <Group justify="space-between" gap="xs">
-            <Text size="sm" fw={600}>
-              整体进度
-            </Text>
-            <Text className="cy-mono" fw={800} fz="lg" data-testid="run-overall">
-              {Math.round(overall)}%
-            </Text>
-          </Group>
-          <Progress
-            value={overall}
-            size="lg"
-            radius="xl"
-            color="cyan"
-            striped={live}
-            animated={live}
-            transitionDuration={900}
-            aria-label={`${ENV_NAMES[run.env]}的部署 ${Math.round(overall)}%`}
-          />
-        </Stack>
+        <OverallBar value={overall} live={live} label={`${ENV_NAMES[run.env]}的部署`} testId="run-overall" />
         <Group gap="xl" wrap="wrap" data-testid="run-total">
           <Figure name={live ? "已用时" : "总时长"} value={span(took)} />
           {live && <Figure name="预计还要" value={`约 ${span(p.left)}`} accent />}
@@ -172,11 +154,104 @@ export function RunCard({
 }
 
 /**
+ * 整体进度: its % and a bar, striped and moving while [live] (S86's deploy; S93's check, [detail] beside the %: its files
+ * done of all).
+ */
+export function OverallBar({
+  value,
+  live,
+  label,
+  testId,
+  detail,
+}: {
+  value: number;
+  live: boolean;
+  /** What it is the progress of, for a screen reader. */
+  label: string;
+  testId: string;
+  detail?: ReactNode;
+}) {
+  return (
+    <Stack gap={6}>
+      <Group justify="space-between" gap="xs">
+        <Text size="sm" fw={600}>
+          整体进度
+        </Text>
+        <Group gap="sm">
+          {detail}
+          <Text className="cy-mono" fw={800} fz="lg" data-testid={testId}>
+            {Math.round(value)}%
+          </Text>
+        </Group>
+      </Group>
+      <Progress
+        value={value}
+        size="lg"
+        radius="xl"
+        color="cyan"
+        striped={live}
+        animated={live}
+        transitionDuration={900}
+        aria-label={`${label} ${Math.round(value)}%`}
+      />
+    </Stack>
+  );
+}
+
+/**
+ * A stage's ring under its name and a line (S86's categories, S93's areas): [middle] in it (its % going on, else its
+ * state's word), neon while going on (an orbit round it), [tone]'s colour once ended; gliding to each new [share].
+ */
+export function StageRing({
+  share,
+  live,
+  tone,
+  middle,
+  name,
+  line,
+  testId,
+}: {
+  share: number;
+  live: boolean;
+  tone?: string;
+  /** Its middle's words; none: its %. */
+  middle?: string;
+  name: string;
+  line: ReactNode;
+  testId: string;
+}) {
+  const shown = useGlide(share);
+  const says = middle ?? `${Math.round(shown)}%`;
+  return (
+    <Stack align="center" gap={4} data-testid={testId}>
+      <Ring
+        value={shown}
+        size={84}
+        thickness={8}
+        live={live}
+        smooth
+        {...(tone && { tone })}
+        label={`${name} ${says}`}
+      >
+        <Text className="cy-mono" fz={middle ? 14 : 18} fw={800}>
+          {says}
+        </Text>
+      </Ring>
+      <Text size="sm" fw={600} ta="center" style={{ overflowWrap: "anywhere" }}>
+        {name}
+      </Text>
+      <Text size="xs" c="var(--t-text-secondary)" ta="center" className="cy-digits">
+        {line}
+      </Text>
+    </Stack>
+  );
+}
+
+/**
  * A category's ring (S86): waiting (its 通常 said), its % going on (its time against its 通常), 完成 or 失败; gliding to
  * each new share.
  */
 function CategoryRing({ c }: { c: CategoryProgress }) {
-  const share = useGlide(c.share);
   const tone = c.state === "done" ? "var(--t-success)" : c.state === "failed" ? "var(--t-danger)" : undefined;
   const words =
     c.state === "waiting"
@@ -186,28 +261,17 @@ function CategoryRing({ c }: { c: CategoryProgress }) {
       : c.state === "running" && c.typical
         ? `${span(c.took)} / 通常 ${span(c.typical)}`
         : span(c.took);
+  const middle = CATEGORY_WORDS[c.state];
   return (
-    <Stack align="center" gap={4} data-testid="run-category">
-      <Ring
-        value={share}
-        size={84}
-        thickness={8}
-        live={c.state === "running"}
-        smooth
-        {...(tone && { tone })}
-        label={`${c.name} ${CATEGORY_WORDS[c.state] ?? `${Math.round(share)}%`}`}
-      >
-        <Text className="cy-mono" fz={c.state === "running" ? 18 : 14} fw={800}>
-          {CATEGORY_WORDS[c.state] ?? `${Math.round(share)}%`}
-        </Text>
-      </Ring>
-      <Text size="sm" fw={600} ta="center">
-        {c.name}
-      </Text>
-      <Text size="xs" c="var(--t-text-secondary)" ta="center" className="cy-digits">
-        {words}
-      </Text>
-    </Stack>
+    <StageRing
+      share={c.share}
+      live={c.state === "running"}
+      {...(tone && { tone })}
+      {...(middle && { middle })}
+      name={c.name}
+      line={words}
+      testId="run-category"
+    />
   );
 }
 

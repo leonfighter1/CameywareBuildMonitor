@@ -8,8 +8,8 @@ import {
   IconPlayerStop,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-import type { Health, JobState, State } from "@/lib/types";
-import { HEALTH_WORDS, JOB_WORDS, STATE_WORDS } from "@/lib/words";
+import type { AreaState, Health, JobState, State } from "@/lib/types";
+import { AREA_WORDS, HEALTH_WORDS, JOB_WORDS, STATE_WORDS } from "@/lib/words";
 
 /** The company's state colours (its tokens: site-tokens.css), never a colour written here; a state never colour alone. */
 export type Tone = "success" | "warning" | "danger" | "info" | "muted";
@@ -76,6 +76,37 @@ export function JobBadge({ state }: { state: JobState }) {
       </ToneBadge>
     );
   return <StateBadge state={state} />;
+}
+
+/** A check's or an area's state (S93): its words, its tone and its mark (a check's states are an area's too). */
+export function CheckBadge({ state }: { state: AreaState }) {
+  const tone: Tone =
+    state === "passed"
+      ? "success"
+      : state === "failed"
+        ? "danger"
+        : state === "running"
+          ? "info"
+          : state === "stopped"
+            ? "warning"
+            : "muted";
+  const icon =
+    state === "passed" ? (
+      <IconCircleCheck size={14} />
+    ) : state === "failed" ? (
+      <IconCircleX size={14} />
+    ) : state === "running" ? (
+      <Loader size={12} color="var(--t-info)" />
+    ) : state === "stopped" ? (
+      <IconPlayerStop size={14} />
+    ) : (
+      <IconClock size={14} />
+    );
+  return (
+    <ToneBadge tone={tone} icon={icon}>
+      {AREA_WORDS[state]}
+    </ToneBadge>
+  );
 }
 
 export function StateIcon({ state, size = 14 }: { state: State; size?: number }) {

@@ -3,37 +3,28 @@ import {
   Alert,
   Button,
   Card,
-  Checkbox,
-  Chip,
   Grid,
   Group,
   Modal,
-  Pagination,
   ScrollArea,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
-import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
-import {
-  IconGitCommit,
-  IconPlayerStop,
-  IconPower,
-  IconRocket,
-  IconSearch,
-  IconTerminal2,
-} from "@tabler/icons-react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDisclosure } from "@mantine/hooks";
+import { IconGitCommit, IconPower, IconRocket, IconTerminal2 } from "@tabler/icons-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, authAsk, ops } from "@/lib/api";
+import { authAsk, ops } from "@/lib/api";
 import { planOf, productionNext, type PlanRow } from "@/lib/plan";
-import type { Deploying, Device, Env, Head, Job, JobsPage, JobState, Overview } from "@/lib/types";
+import type { Deploying, Device, Env, Head, Job, JobState, Overview } from "@/lib/types";
 import { wakeOf } from "@/lib/wake";
 import { ago, ENV_NAMES, JOB_WORDS, partName, partValue, span, when } from "@/lib/words";
 import { JobBadge, ToneBadge } from "./bits";
+import { RecordsList } from "./records-list";
 import { problem, StopButton } from "./stop";
+import { TickGrid } from "./tick-grid";
 
 /**
  * Deploys from the page (禄命秘解's tech plan S83, the owner, 2026-11-27: 「增加从页面deploy的功能。而不是每次都要从VS里
@@ -53,7 +44,10 @@ function whyNot(env: Env, d: Deploying): string | undefined {
     return "正式站从页面部署还没有打开（部署监控的 OPS_PRODUCTION_DEPLOYS）；现在只能部署预览站。";
   if (!d.online)
     return "部署电脑不在线：按「唤醒部署电脑」，它会重新启动 runner（那台电脑要开着）。还没装过 runner 的电脑，在上面运行一次 npm run runner:install（C:\\CameywareCorpApps\\server），以后每次登录它会自己启动。";
-  if (d.job) return `${ENV_NAMES[d.job.env]}的部署正在进行：一次只能一个。`;
+  if (d.job)
+    return d.job.env
+      ? `${ENV_NAMES[d.job.env]}的部署正在进行：一次只能一个。`
+      : "检查正在进行：部署和检查一次只能一个，等它结束或在「检查」页签停止它。";
   return undefined;
 }
 
@@ -61,7 +55,7 @@ function whyNot(env: Env, d: Deploying): string | undefined {
  * Each repository's commit: its name, short hash, when and its subject; [live] (as the runner sees them now): whether
  * GitHub has it and what isn't committed (left out of the deploy).
  */
-function Commits({ repos, now, live }: { repos: Head[]; now: number; live?: boolean }) {
+export function Commits({ repos, now, live }: { repos: Head[]; now: number; live?: boolean }) {
   return (
     <Stack gap={8}>
       {repos.map((r) => (
@@ -96,7 +90,7 @@ function Commits({ repos, now, live }: { repos: Head[]; now: number; live?: bool
 }
 
 /** A deploy's output, its last lines as its runner told them; kept at the bottom as new ones come, unless scrolled up. */
-function Output({ lines }: { lines: string[] }) {
+export function Output({ lines }: { lines: string[] }) {
   const viewport = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   useEffect(() => {
@@ -148,21 +142,18 @@ function Plan({
   chosen: Set<string>;
   onChoose?: (keys: string[]) => void;
 }) {
-  const ticked = rows.filter((p) => chosen.has(p.key)).map((p) => p.key);
-  const all = ticked.length === rows.length;
   const moved = rows.filter((p) => p.changed).map((p) => p.key);
   return (
-    <Stack gap="sm" data-testid="plan">
-      <Group justify="space-between" wrap="wrap" gap="xs">
-        <Checkbox
-          label={`全选（已选 ${ticked.length}/${rows.length}）`}
-          checked={all}
-          indeterminate={ticked.length > 0 && !all}
-          disabled={!onChoose}
-          onChange={() => onChoose?.(all ? [] : rows.map((p) => p.key))}
-          data-testid="plan-all"
-        />
-        {moved.length > 0 && (
+    <TickGrid
+      items={rows}
+      keyOf={(p) => p.key}
+      chosen={chosen}
+      {...(onChoose && { onChoose })}
+      testId="plan"
+      allTestId="plan-all"
+      itemTestId={(k) => `part-${k}`}
+      extra={
+        moved.length > 0 && (
           <Button
             size="compact-xs"
             variant="subtle"
@@ -172,46 +163,33 @@ function Plan({
           >
             只选有更新的（{moved.length}）
           </Button>
-        )}
-      </Group>
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing="sm">
-        {rows.map((p) => (
-          <Checkbox
-            key={p.key}
-            checked={chosen.has(p.key)}
-            disabled={!onChoose}
-            onChange={(e) =>
-              onChoose?.(e.currentTarget.checked ? [...ticked, p.key] : ticked.filter((k) => k !== p.key))
-            }
-            label={
-              <Group gap={6} wrap="wrap" component="span">
-                <Text size="sm" fw={600} component="span">
-                  {partName(p.key)}
-                </Text>
-                {p.changed ? (
-                  <ToneBadge tone="info">有更新</ToneBadge>
-                ) : chosen.has(p.key) ? (
-                  <ToneBadge tone="warning">重新部署</ToneBadge>
-                ) : (
-                  <ToneBadge tone="muted">不变</ToneBadge>
-                )}
-                <Text size="xs" className="cy-mono" c="var(--t-text-secondary)" component="span">
-                  {p.changed
-                    ? `${p.running ? partValue(p.running) : "还没部署过"} → ${partValue(p.next)}`
-                    : partValue(p.next)}
-                </Text>
-              </Group>
-            }
-            data-testid={`part-${p.key}`}
-          />
-        ))}
-      </SimpleGrid>
-    </Stack>
+        )
+      }
+      label={(p) => (
+        <Group gap={6} wrap="wrap" component="span">
+          <Text size="sm" fw={600} component="span">
+            {partName(p.key)}
+          </Text>
+          {p.changed ? (
+            <ToneBadge tone="info">有更新</ToneBadge>
+          ) : chosen.has(p.key) ? (
+            <ToneBadge tone="warning">重新部署</ToneBadge>
+          ) : (
+            <ToneBadge tone="muted">不变</ToneBadge>
+          )}
+          <Text size="xs" className="cy-mono" c="var(--t-text-secondary)" component="span">
+            {p.changed
+              ? `${p.running ? partValue(p.running) : "还没部署过"} → ${partValue(p.next)}`
+              : partValue(p.next)}
+          </Text>
+        </Group>
+      )}
+    />
   );
 }
 
 /** A column's heading in the 部署 card, and a line under it. */
-function Heading({ title, line }: { title: string; line: string }) {
+export function Heading({ title, line }: { title: string; line: string }) {
   return (
     <Stack gap={2} mb="sm">
       <Text size="sm" fw={700}>
@@ -240,7 +218,7 @@ const WAKE_COLOUR = {
  * 嘛， 还要手动？」) the same press approves that computer's key (auth's devices, the superadmin's): a computer whose
  * deploy session has ended signs in again with it within a minute, no terminal needed.
  */
-function Wake({ d, now }: { d: Deploying; now: number }) {
+export function Wake({ d, now }: { d: Deploying; now: number }) {
   const qc = useQueryClient();
   // The runner's computer's key, read while it is offline (its asking shows here); none where auth has none.
   const devices = useQuery({
@@ -629,86 +607,27 @@ function JobRow({ job, now }: { job: Job; now: number }) {
 
 /**
  * An environment's deploys asked for from the page: in pages, by state with each one's count, searched by who, the
- * computer, a repository or a commit as one types (300 ms) and at once on Enter. A log: none is deleted here (the
- * backend keeps 90 days), as 部署记录.
+ * computer, a repository or a commit (RecordsList). A log: none is deleted here (the backend keeps 90 days), as 部署记录.
  */
 export function JobsList({ env, now }: { env: Env; now: number }) {
-  const [state, setState] = useState<JobState | "">("");
-  const [words, setWords] = useState("");
-  const [typed] = useDebouncedValue(words.trim(), 300);
-  const [enter, setEnter] = useState<string>();
-  const q = enter ?? typed;
-  const [page, setPage] = useState(1);
-  const params = new URLSearchParams({
-    env,
-    page: String(page),
-    per_page: "10",
-    ...(state && { state }),
-    ...(q && { q }),
-  });
-  const jobs = useQuery({
-    queryKey: ["jobs", env, state, q, page],
-    queryFn: () => ops<JobsPage>(`/jobs?${params}`),
-    placeholderData: keepPreviousData,
-    refetchInterval: (x) => (x.state.data?.items.some(active) ? 3_000 : 15_000),
-  });
-  const d = jobs.data;
   return (
-    <Stack gap="md">
-      <Card py="sm">
-        <Group gap="sm" wrap="wrap">
-          <TextInput
-            aria-label="搜索"
-            style={{ flex: 1, minWidth: 220 }}
-            placeholder="搜索部署人、电脑、仓库或提交"
-            leftSection={<IconSearch size={16} />}
-            value={words}
-            onChange={(e) => {
-              setWords(e.currentTarget.value);
-              setEnter(undefined);
-              setPage(1);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") setEnter(words.trim());
-            }}
-            data-testid="jobs-search"
-          />
-          <Chip.Group
-            multiple={false}
-            value={state}
-            onChange={(v) => {
-              setState(v as JobState | "");
-              setPage(1);
-            }}
-          >
-            <Group gap="xs" data-testid="jobs-states">
-              <Chip value="">全部 {d ? STATES.reduce((n, s) => n + d.counts[s], 0) : ""}</Chip>
-              {STATES.map((s) => (
-                <Chip key={s} value={s}>
-                  {JOB_WORDS[s]} {d?.counts[s] ?? ""}
-                </Chip>
-              ))}
-            </Group>
-          </Chip.Group>
-        </Group>
-      </Card>
-      {d && d.items.length === 0 ? (
-        <Card>
-          <Text c="var(--t-text-secondary)" ta="center" py="md" data-testid="jobs-empty">
-            {d.all === 0 ? "还没有从页面发起的部署。" : "没有符合条件的部署。"}
-          </Text>
-        </Card>
-      ) : (
+    <RecordsList<JobState, Job>
+      name="jobs"
+      path="/jobs"
+      fixed={{ env }}
+      states={STATES}
+      words={JOB_WORDS}
+      placeholder="搜索部署人、电脑、仓库或提交"
+      none="还没有从页面发起的部署。"
+      nothing="没有符合条件的部署。"
+      refetch={(d) => (d?.items.some(active) ? 3_000 : 15_000)}
+    >
+      {(items, state) =>
         // The job going on has its card at the top: here only when 等部署电脑接手 or 进行中 is asked for.
-        d?.items
+        items
           .filter((j) => state === j.state || !active(j))
           .map((j) => <JobRow key={j.id} job={j} now={now} />)
-      )}
-      {d && Math.ceil(d.total / d.per_page) > 1 && (
-        <Group justify="flex-end">
-          <Pagination total={Math.ceil(d.total / d.per_page)} value={d.page} onChange={setPage} size="sm" />
-        </Group>
-      )}
-    </Stack>
+      }
+    </RecordsList>
   );
 }

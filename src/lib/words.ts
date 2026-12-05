@@ -2,7 +2,7 @@
  * The page's words, in 简体 (a tool for the company's own staff), and how it shows sizes and times. A group or service
  * it doesn't know yet shows by its own name.
  */
-import type { Env, Health, JobState, Machine, State, Step } from "./types";
+import type { AreaState, Env, Health, JobState, Machine, State, Step } from "./types";
 
 export const ENV_NAMES: Record<Env, string> = { preview: "预览站", production: "正式站" };
 
@@ -67,6 +67,16 @@ export const JOB_WORDS: Record<JobState, string> = {
   done: "已完成",
   failed: "失败",
   cancelled: "已停止",
+};
+
+/** An area in a check (S93), and the check itself (its states are an area's too). */
+export const AREA_WORDS: Record<AreaState, string> = {
+  waiting: "等待",
+  running: "进行中",
+  passed: "通过",
+  failed: "失败",
+  stopped: "已停止",
+  not_run: "未运行",
 };
 
 const SCRIPTS: Record<string, string> = {

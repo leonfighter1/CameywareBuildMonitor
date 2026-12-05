@@ -145,8 +145,8 @@ function EnvTab({ env, overview, now }: { env: Env; overview: Overview; now: num
 }
 
 /**
- * The five tabs, each with 运行中 while something goes on in it, and under them what goes on now (GoingOnStrip), whichever
- * is open. Their answers are read by the tab open (its own reading, as often as it needs); the others here, as often as
+ * The five tabs, each with 运行中 while something goes on in it, and under them what goes on now in the open one
+ * (GoingOnStrip). Their answers are read by the tab open (its own reading, as often as it needs); the others here, as often as
  * their tabs would, only while they are closed (one reader at a time), for the strip and the badges.
  */
 export function MonitorTabs({ overview, now }: { overview: Overview; now: number }) {
@@ -179,7 +179,7 @@ export function MonitorTabs({ overview, now }: { overview: Overview; now: number
           </Tabs.Tab>
         ))}
       </Tabs.List>
-      <GoingOnStrip work={work} now={now} onOpen={setTab} />
+      <GoingOnStrip work={work.filter((w) => w.tab === tab)} now={now} />
       <Tabs.Panel value="preview">
         <EnvTab env="preview" overview={overview} now={now} />
       </Tabs.Panel>

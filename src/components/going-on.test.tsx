@@ -99,9 +99,9 @@ describe("what goes on now", () => {
     ).toMatchObject([{ tab: "checks", name: "检查", stage: "等部署电脑接手" }]);
   });
 
-  it("puts each on a line of the strip, with its bar, time and 查看", () => {
+  it("puts each on a line of the strip, with its bar and time", () => {
     const work = workNow(overview(), { ...AREAS, check: going }, CMS_RUNNING, undefined, NOW);
-    const html = render(<GoingOnStrip work={work} now={NOW} onOpen={() => {}} />);
+    const html = render(<GoingOnStrip work={work} now={NOW} />);
     const text = textOf(html);
     expect(html.match(/data-testid="going-row"/g)).toHaveLength(2);
     expect(text).toContain("正在进行 · 2");
@@ -109,16 +109,14 @@ describe("what goes on now", () => {
     expect(text).toContain("62% · 已用时 9 分 8 秒");
     expect(text).toContain("CMS 推到预览站 #9 · editor");
     expect(text).toContain("已用时 30 秒");
-    // A bar only where how far is known; read out with its name; 查看 for each, named.
+    // A bar only where how far is known; read out with its name.
     expect(html.match(/data-testid="going-bar"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="检查 62%"');
-    expect(html).toContain('aria-label="查看检查"');
-    expect(html).toContain('data-testid="going-open-cms"');
     expect(html).not.toContain('data-testid="going-none"');
   });
 
   it("says so on one quiet line when nothing goes on", () => {
-    const html = render(<GoingOnStrip work={[]} now={NOW} onOpen={() => {}} />);
+    const html = render(<GoingOnStrip work={[]} now={NOW} />);
     expect(textOf(html)).toBe("现在没有正在进行的工作");
     expect(html).toContain('aria-label="正在进行的工作"');
     expect(html).not.toContain("cy-live");

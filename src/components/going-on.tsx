@@ -1,6 +1,6 @@
 "use client";
-import { Button, Card, Grid, Group, Stack, Text } from "@mantine/core";
-import { IconArrowRight, IconCircleCheck } from "@tabler/icons-react";
+import { Card, Grid, Group, Stack, Text } from "@mantine/core";
+import { IconCircleCheck } from "@tabler/icons-react";
 import { checkProgressOf } from "@/lib/check-progress";
 import { useGlide } from "@/lib/glide";
 import { progressOf } from "@/lib/progress";
@@ -109,8 +109,8 @@ export function workNow(
   return work;
 }
 
-/** A piece of work on a line: its name and what it does now, its bar (when how far is known), %, time, 查看. */
-function WorkRow({ w, now, onOpen }: { w: Work; now: number; onOpen: (tab: Tab) => void }) {
+/** A piece of work on a line: its name and what it does now, its bar (when how far is known), %, time. */
+function WorkRow({ w, now }: { w: Work; now: number }) {
   const shown = useGlide(w.share ?? 0);
   return (
     <Grid gap="xs" align="center" data-testid="going-row">
@@ -147,16 +147,6 @@ function WorkRow({ w, now, onOpen }: { w: Work; now: number; onOpen: (tab: Tab) 
               .filter(Boolean)
               .join(" · ")}
           </Text>
-          <Button
-            size="xs"
-            variant="subtle"
-            rightSection={<IconArrowRight size={14} />}
-            onClick={() => onOpen(w.tab)}
-            aria-label={`查看${w.name}`}
-            data-testid={`going-open-${w.tab}`}
-          >
-            查看
-          </Button>
         </Group>
       </Grid.Col>
     </Grid>
@@ -164,18 +154,10 @@ function WorkRow({ w, now, onOpen }: { w: Work; now: number; onOpen: (tab: Tab) 
 }
 
 /**
- * 正在进行 under the tabs, whichever is open: each piece of work on a line (WorkRow; 查看 opens its tab, where its card
- * stops it), or one quiet line when there is none.
+ * 正在进行 under the tabs: the open tab's own work alone (the owner, 2026-12-05: 「正在进行只管自己这一块」; the other
+ * tabs say theirs with 运行中), each piece on a line (WorkRow; its card below stops it), or one quiet line when none.
  */
-export function GoingOnStrip({
-  work,
-  now,
-  onOpen,
-}: {
-  work: Work[];
-  now: number;
-  onOpen: (tab: Tab) => void;
-}) {
+export function GoingOnStrip({ work, now }: { work: Work[]; now: number }) {
   return (
     <Card
       component="section"
@@ -198,7 +180,7 @@ export function GoingOnStrip({
             正在进行 · {work.length}
           </Text>
           {work.map((w) => (
-            <WorkRow key={w.key} w={w} now={now} onOpen={onOpen} />
+            <WorkRow key={w.key} w={w} now={now} />
           ))}
         </Stack>
       )}

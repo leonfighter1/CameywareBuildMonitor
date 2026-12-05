@@ -19,7 +19,9 @@ it("puts 运行中 in the busy tabs' names alone, and their work on the strip un
   // Inside the tab itself: its name says it (检查 运行中).
   const tab = html.slice(html.indexOf('data-testid="tab-checks"'), html.indexOf('data-testid="tab-cms"'));
   expect(textOf(`<x ${tab}`)).toContain("检查 运行中");
-  // The strip, on the 预览站 tab (open first): the check and the CMS deploy.
-  expect(html.match(/data-testid="going-row"/g)).toHaveLength(2);
+  // The strip, on the 预览站 tab (open first): its own work alone (「正在进行只管自己这一块」), none here; the check and
+  // the CMS deploy are their tabs' 运行中.
+  expect(html).not.toContain('data-testid="going-row"');
+  expect(html).toContain('data-testid="going-none"');
   expect(html.indexOf('data-testid="going-on"')).toBeGreaterThan(html.indexOf('data-testid="tab-github"'));
 });

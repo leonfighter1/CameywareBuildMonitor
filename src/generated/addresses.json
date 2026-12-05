@@ -1,9 +1,7 @@
 {
-  "_readme": "Every address the code uses, in one place (owner, 2026-11-14): the company's sites, this computer's dev servers, the outside services, the default mail senders. The server and the scripts read it (src/addresses); npm run sync:app writes it into the app and the 管理后台 (app/lib/generated/addresses.dart); the website's npm run sync copies it (src/generated/addresses.json), and so does the website CMS's (C:\\CameywareCorpApps\\website\\OfficialWebsiteCMS, src/generated/addresses.json: its two addresses and ports). Change a value here, then run both syncs. An environment variable or a --dart-define still wins where one is named. Not here: code that tells an address apart (loopback checks), throwaway test data, and packages/store/docker-compose.yml's Postgres port (compose can't read this file: keep it equal to local.postgresPort).",
+  "_readme": "Every address the code uses, in one place (owner, 2026-11-14): the company's sites, its apps (apps: each by its slug, its own path, its page on the website without a language, its name in each language; 禄命秘解 S92 WP92.5), this computer's dev servers, the outside services, the default mail senders. The server and the scripts read it (src/addresses); npm run sync:app writes it into the app and the 管理后台 (app/lib/generated/addresses.dart); the website's npm run sync copies it (src/generated/addresses.json), and so does the website CMS's (C:\\CameywareCorpApps\\website\\OfficialWebsiteCMS, src/generated/addresses.json: its two addresses and ports). Change a value here, then run both syncs. An environment variable or a --dart-define still wins where one is named. Not here: code that tells an address apart (loopback checks), throwaway test data, and packages/store/docker-compose.yml's Postgres port (compose can't read this file: keep it equal to local.postgresPort).",
   "company": {
     "site": "https://www.cameyware.com",
-    "appPage": "/zh/works/lumingmijie/",
-    "appPath": "/app/lumingmijie",
     "preview": "https://preview.cameyware.com",
     "previewApi": "https://preview.cameyware.com/api",
     "cmsPreview": "https://preview.cameyware.com/website/cms/preview",
@@ -13,6 +11,13 @@
     "server": "https://api.cameyware.com",
     "ssh": "ssh.cameyware.com",
     "ops": "https://preview.cameyware.com/ops/"
+  },
+  "apps": {
+    "lumingmijie": {
+      "path": "/app/lumingmijie",
+      "page": "/works/lumingmijie/",
+      "name": { "zh-Hans": "禄命秘解", "zh-Hant": "祿命秘解", "en": "禄命秘解" }
+    }
   },
   "local": {
     "host": "127.0.0.1",

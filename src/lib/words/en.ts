@@ -397,7 +397,10 @@ export const en: Dict = {
     noData: (m: string) => `Can't read GitHub's builds right now: ${m}`,
     tokenTitle: "A read-only GitHub token is needed",
     token:
-      "On GitHub, create a fine-grained token (Settings → Developer settings → Fine-grained tokens) with read-only Actions access to the four repositories suanming, cameyware_api, Cameyware and CameywareWebCMS, then tell me and I'll put it in the monitor's config on the server.",
+      "On GitHub, create a fine-grained token (Settings → Developer settings → Fine-grained tokens) with read-only Actions access to the four repositories cameyware_api, suanming, Cameyware and NexusBuilder, then tell me and I'll put it in the monitor's config on the server.",
+    unreadableTitle: "Some repositories can't be read",
+    unreadable:
+      "GitHub answers 404 for a private repository the token isn't given: edit the token (Settings → Developer settings → Fine-grained tokens) and add it under Repository access (Actions, read-only). The other repositories are shown as usual.",
     jobStep: (job: string, step: string) => `${job}: ${step}`,
     stepsDone: (done: number, all: number) => ` (${done}/${all} steps)`,
   },

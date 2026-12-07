@@ -29,6 +29,11 @@
 
 ## 更新记录
 
+### v0.17.1（2026-12-07）：GitHub 构建：一个仓库读不到不再挡住整页
+
+- **GitHub 构建**：以前只要一个仓库读不到（NexusBuilder 返回 404：只读令牌没有它的权限），整页就只剩一条红色错误。现在读不到的仓库单独列在一条黄色提示里，并说明怎样给令牌加上它，其他仓库的构建照常显示；全部读不到时才是整页的错误。令牌说明里的仓库改成现在监控的四个：cameyware_api、suanming、Cameyware、NexusBuilder。监控服务那边的改动在 cameyware_api 的 `services/build-monitor`。
+- 验证：harness 全部通过（页面 54 项测试，新增 `src/components/sources.test.tsx`；监控服务 50 项，新增 2 项）。
+
 ### v0.17.0（2026-12-06）：部署 NEXUS BUILD 到预览站和正式站
 
 - **项目**：NEXUS BUILD 有了自己的名字（不再在「其他」里），它的分组「NEXUS BUILD 组」和容器（接口、定时任务、网页、数据库）各有名字，中英文都有。

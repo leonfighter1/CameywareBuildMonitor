@@ -377,7 +377,10 @@ export const zh = {
     noData: (m: string) => `现在读不到 GitHub 的构建记录：${m}`,
     tokenTitle: "还需要一个 GitHub 只读令牌",
     token:
-      "在 GitHub 的 Settings → Developer settings → Fine-grained tokens 新建一个令牌，只给 suanming、cameyware_api、Cameyware 和 CameywareWebCMS 四个仓库的 Actions 读取权限（Read-only），然后告诉我，我把它放进服务器上监控的配置里。",
+      "在 GitHub 的 Settings → Developer settings → Fine-grained tokens 新建一个令牌，只给 cameyware_api、suanming、Cameyware 和 NexusBuilder 四个仓库的 Actions 读取权限（Read-only），然后告诉我，我把它放进服务器上监控的配置里。",
+    unreadableTitle: "有的仓库读不到",
+    unreadable:
+      "GitHub 对私有仓库回答 404，通常是令牌没有这个仓库的权限：在 GitHub 的 Settings → Developer settings → Fine-grained tokens 里编辑这个令牌，在 Repository access 里加上它（Actions 只读）。其他仓库照常显示。",
     jobStep: (job: string, step: string) => `${job}：${step}`,
     stepsDone: (done: number, all: number) => `（${done}/${all} 步）`,
   },

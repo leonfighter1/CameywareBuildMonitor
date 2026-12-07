@@ -8,7 +8,7 @@ import { useWords } from "./lang";
 import { StateBadge, ToneBadge } from "./bits";
 
 export type CmsAnswer = Source<{ items: CmsDeployment[] }>;
-export type GithubAnswer = Source<{ runs: ActionRun[] }>;
+export type GithubAnswer = Source<{ runs: ActionRun[]; unreadable?: string[] }>;
 
 /** Whether the CMS deploys now. */
 const cmsBusy = (d?: CmsAnswer) => !!d && "items" in d && d.items.some((x) => x.status === "running");
@@ -92,6 +92,18 @@ export function GithubTab({ now }: { now: number }) {
     );
   return (
     <Stack gap="md" data-testid="github-list">
+      {d.unreadable?.length ? (
+        <Alert color="yellow" title={w.github.unreadableTitle}>
+          <Stack gap={4}>
+            {d.unreadable.map((m) => (
+              <Text key={m} size="sm">
+                {m}
+              </Text>
+            ))}
+            <Text size="sm">{w.github.unreadable}</Text>
+          </Stack>
+        </Alert>
+      ) : null}
       {d.runs.map((r) => {
         const state = ghState(r);
         const steps = (r.jobs ?? []).flatMap((j) => j.steps);

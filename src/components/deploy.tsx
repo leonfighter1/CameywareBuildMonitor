@@ -36,6 +36,7 @@ import { JobBadge, ToneBadge } from "./bits";
 import { useWords } from "./lang";
 import { RecordsList } from "./records-list";
 import { problem, StopButton } from "./stop";
+import { ClosedNow, ServiceSwitch } from "./switch";
 import { AllBox, TickGrid } from "./tick-grid";
 
 /**
@@ -409,7 +410,9 @@ function JobCard({
         <Text size="xs" c="var(--t-text-secondary)">
           {[
             w.askedBy(job.by, w.when(job.requested)),
-            job.only && w.deploy.only(w.list(job.only.map(w.partName))),
+            job.kind === "switch"
+              ? w.switches.what(job.closed, w.switchName(job.service ?? ""))
+              : job.only && w.deploy.only(w.list(job.only.map(w.partName))),
             job.machine && w.deploy.machine(job.machine),
             job.state !== "queued" && (live ? w.elapsed : w.took)(took(job, now, w)),
           ]
@@ -436,6 +439,7 @@ export function DeployPanel({
   going = false,
   deployed,
   from,
+  closed = [],
 }: {
   env: Env;
   d: Deploying;
@@ -445,6 +449,8 @@ export function DeployPanel({
   deployed?: Record<string, string>;
   /** Production's (S88): what each part runs on the preview, the images a production deploy takes. */
   from?: Record<string, string>;
+  /** 关闭服务 (S2): the services this site has closed. */
+  closed?: string[];
 }) {
   const w = useWords();
   const qc = useQueryClient();
@@ -509,20 +515,30 @@ export function DeployPanel({
                   </Text>
                 )}
               </Group>
+              <ClosedNow closed={closed} />
               {!d.online && <Wake d={d} now={now} />}
             </Stack>
-            <Stack gap={4} align="flex-end" maw={380}>
-              <Button
-                leftSection={<IconRocket size={16} />}
-                disabled={!!reason}
-                onClick={() => {
-                  start.reset();
-                  ask.open();
-                }}
-                data-testid="deploy-ask"
-              >
-                {w.deploy.to(env, rows.length > 0 ? picked.length : 0)}
-              </Button>
+            <Stack gap={4} align="flex-end" maw={520}>
+              <Group gap="xs" justify="flex-end" wrap="wrap">
+                <ServiceSwitch
+                  env={env}
+                  d={d}
+                  closed={closed}
+                  reason={whyNot(env, d, w) ?? (going ? w.deploy.why.going : undefined)}
+                  onAsked={(j) => setMine(j.id)}
+                />
+                <Button
+                  leftSection={<IconRocket size={16} />}
+                  disabled={!!reason}
+                  onClick={() => {
+                    start.reset();
+                    ask.open();
+                  }}
+                  data-testid="deploy-ask"
+                >
+                  {w.deploy.to(env, rows.length > 0 ? picked.length : 0)}
+                </Button>
+              </Group>
               {reason && (
                 <Text size="xs" ta="right" c="var(--t-text-secondary)" data-testid="deploy-why">
                   {reason}
@@ -637,7 +653,11 @@ function JobRow({ job, now }: { job: Job; now: number }) {
             <Text size="xs" c="var(--t-text-secondary)">
               {[
                 job.by,
-                job.only ? w.deploy.only(w.list(job.only.map(w.partName))) : w.deploy.allChanged,
+                job.kind === "switch"
+                  ? w.switches.what(job.closed, w.switchName(job.service ?? ""))
+                  : job.only
+                    ? w.deploy.only(w.list(job.only.map(w.partName)))
+                    : w.deploy.allChanged,
                 job.started && w.took(took(job, now, w)),
               ]
                 .filter(Boolean)

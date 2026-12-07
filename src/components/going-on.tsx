@@ -47,7 +47,7 @@ export function workNow(
   const job = activeJob(o.job);
   for (const env of ["preview", "production"] as Env[]) {
     const { running, estimate, overlap } = o.envs[env];
-    const name = w.going.deploy(env);
+    const name = job?.kind === "switch" ? w.going.switch(env) : w.going.deploy(env);
     if (running) {
       const p = progressOf(running, estimate, now, overlap);
       const going = [

@@ -97,6 +97,8 @@ export interface Overview extends Deploying {
       /** How much the categories of the deploy going on overlap (S87: two lanes at once), 1 before any. */
       overlap?: number;
       deployed?: Record<string, string>;
+      /** 关闭服务 (CameywareServer S2): the services this site has closed. */
+      closed?: string[];
     }
   >;
 }
@@ -159,14 +161,19 @@ export interface Runner {
   job?: string;
   /** It runs checks (S93); one from before takes none (the monitor refuses them: runner_old). */
   checks?: boolean;
+  /** 关闭服务 (S2): the services a site can close, those asking a second confirmation; none: it can't switch them. */
+  services?: { all: string[]; critical: string[] };
 }
 
 export interface Job {
   id: string;
   /** A deploy's environment (a check has none, S93). */
   env?: Env;
-  /** A check of the harness's areas (S93); none: a deploy. */
-  kind?: "check";
+  /** A check of the harness's areas (S93), a service closed or opened (关闭服务, S2); none: a deploy. */
+  kind?: "check" | "switch";
+  /** A switch's service, and whether it closes it (false: opens it). */
+  service?: string;
+  closed?: boolean;
   /** The areas a check runs, as ticked; the check it made. */
   areas?: AreaKey[];
   check?: string;

@@ -69,6 +69,8 @@ function words(d: Dict) {
     serviceName,
     partName,
     projectName: (p: string) => named(d.projects, p),
+    /** A service a site can close (关闭服务, S2) by its switch's name. */
+    switchName: (k: string) => named(d.switches.names, k),
     cmsAction: (a: string) => named(d.cms.actions, a),
     /** A deploy's category under its ring (S86): 健康检查, 准备, the app's short name, else its part's. */
     categoryName: (c: string) => (c in d.categories ? named(d.categories, c) : partName(c)),

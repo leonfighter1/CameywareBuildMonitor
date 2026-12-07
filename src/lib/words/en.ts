@@ -113,6 +113,30 @@ export const en: Dict = {
     agent: "Server agent",
     nexusbuild: "NEXUS BUILD (API and web app)",
   },
+  switches: {
+    button: "Close / open services…",
+    title: (e: Env) => `${env(e)}: close or open services`,
+    intro:
+      'A closed service keeps running and can be deployed, but isn\'t open: its API answers "This service is closed for now", its pages say so; health checks and payment and mail webhooks go on. Opening it takes effect at once, no deploy.',
+    names: {
+      lumingmijie: "禄命秘解",
+      nexusbuild: "NEXUS BUILD",
+      auth: "Accounts service",
+      website: "Website backend",
+    },
+    open: "Open",
+    closed: "Closed",
+    close: "Close",
+    reopen: "Open",
+    what: (closed: boolean | undefined, name: string) => `${closed ? "Close" : "Open"} ${name}`,
+    confirm: (closed: boolean, name: string, e: Env) => `${closed ? "Close" : "Open"} ${name} on ${env(e)}?`,
+    critical: (name: string) =>
+      `${name} is shared by every app: closing it stops every sign-in (or the website's forms) until it opens again.`,
+    sure: "I know it affects every app: close it",
+    go: "Confirm",
+    runnerOld: "The deploying computer's runner can't switch services yet: run npm run runner:install there.",
+    closedNow: (names: string) => `Closed: ${names}`,
+  },
   kinds: {
     app: { name: "App", line: "Apps: API, web app and admin" },
     web: { name: "Website", line: "The company website, its backend and CMS" },
@@ -206,6 +230,7 @@ export const en: Dict = {
     count: (n: number) => `Going on · ${n}`,
     deploy: (e: Env) => `${ENV[e]} deploy`,
     check: "Check",
+    switch: (e: Env) => `Service switch on ${env(e)}`,
   },
   records: {
     search: "Search",

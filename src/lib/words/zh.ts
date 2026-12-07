@@ -104,6 +104,27 @@ export const zh = {
     agent: "服务器上的监听程序",
     nexusbuild: "NEXUS BUILD（接口和网页）",
   },
+  /** 关闭服务 (CameywareServer S2): a service deployed but not open. */
+  switches: {
+    button: "关闭 / 开放服务…",
+    title: (env: Env) => `${ENV[env]}：关闭或开放服务`,
+    intro:
+      "关闭后，服务照常运行、照常部署，只是不对外开放：接口返回「当前服务已关闭」，网页显示「该服务暂时关闭」；健康检查和支付、邮件回调不受影响。开放后立即恢复，不用重新部署。",
+    names: { lumingmijie: "禄命秘解", nexusbuild: "NEXUS BUILD", auth: "账号服务", website: "官网后端" },
+    open: "开放中",
+    closed: "已关闭",
+    close: "关闭",
+    reopen: "开放",
+    what: (closed: boolean | undefined, name: string) => `${closed ? "关闭" : "开放"} ${name}`,
+    confirm: (closed: boolean, name: string, env: Env) =>
+      `确定要在${ENV[env]}${closed ? "关闭" : "开放"} ${name} 吗？`,
+    critical: (name: string) =>
+      `${name} 是所有应用共用的服务：关闭后，所有登录（或官网的表单）都会停止，直到重新开放。`,
+    sure: "我知道会影响所有应用，确定关闭",
+    go: "确定",
+    runnerOld: "部署电脑上的程序还不能切换服务：在部署电脑上运行 npm run runner:install。",
+    closedNow: (names: string) => `已关闭：${names}`,
+  },
   /** The parts' kinds on the deploy card (lib/plan.ts PART_KINDS, 2026-12-07): each one's name and what it holds. */
   kinds: {
     app: { name: "App", line: "应用：接口、网页版和管理后台" },
@@ -191,6 +212,7 @@ export const zh = {
     count: (n: number) => `正在进行 · ${n}`,
     deploy: (env: Env) => `${ENV[env]}的部署`,
     check: "检查",
+    switch: (env: Env) => `${ENV[env]}的服务开关`,
   },
   records: {
     search: "搜索",

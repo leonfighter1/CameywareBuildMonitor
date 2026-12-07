@@ -47,9 +47,16 @@ describe("the plan", () => {
       ["agent", true],
       ["nexusbuild", true],
     ]);
-    // Production takes the preview's images.
-    expect(productionNext(running)).toEqual({ app: "57.4.0", nexusbuild: `${api}.${web}` });
-    expect(planOf({}, productionNext(running)).map((r) => r.key)).toEqual(["app", "nexusbuild"]);
+    // Production takes the preview's images, while production runs NEXUS BUILD.
+    const old = { nexusbuildApi: "dca122600000", nexusbuildWeb: "24451b0b0000", app: "57.4.0" };
+    expect(productionNext(running, old)).toEqual({ app: "57.4.0", nexusbuild: `${api}.${web}` });
+    expect(planOf(old, productionNext(running, old)).map((r) => [r.key, r.changed])).toEqual([
+      ["app", false],
+      ["nexusbuild", true],
+    ]);
+    // Off production (2026-12-07: 「从正式站撤下」, its deployed.json moved aside): never offered there.
+    expect(productionNext(running, { app: "57.4.0" })).toEqual({ app: "57.4.0" });
+    expect(productionNext(running)).toEqual({ app: "57.4.0" });
     expect(partValue(`${api}.${web}`)).toBe("01234567.ba987654");
     expect(partValue("57.4.0")).toBe("57.4.0");
   });

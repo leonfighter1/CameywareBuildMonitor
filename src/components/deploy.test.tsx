@@ -32,13 +32,13 @@ it("ticks the parts that moved at first, with 全选's count and 只选有更新
 });
 
 // NEXUS BUILD (2026-12-06: 「也需要更改build monitor，可以部署预览站和正式站」): a box of its own on production's tab, from
-// the images the preview runs.
-it("offers NEXUS BUILD to production from the preview's images", () => {
-  const html = render(
+// the images the preview runs, while production runs it; off production (2026-12-07: 「从正式站撤下」) never offered.
+const nexusPanel = (deployed: Record<string, string>) =>
+  render(
     <DeployPanel
       env="production"
       now={Date.parse("2026-12-06T06:00:00Z")}
-      deployed={{ app: "57.4.0" }}
+      deployed={deployed}
       from={{
         app: "57.4.0",
         nexusbuild: "cccccccccccc",
@@ -53,9 +53,17 @@ it("offers NEXUS BUILD to production from the preview's images", () => {
       }}
     />,
   );
+
+it("offers NEXUS BUILD to production from the preview's images while production runs it", () => {
+  const html = nexusPanel({ app: "57.4.0", nexusbuildApi: "dca122600000", nexusbuildWeb: "24451b0b0000" });
   const text = textOf(html);
   expect(html).toContain('data-testid="part-nexusbuild"');
   expect(text).toContain("NEXUS BUILD（接口和网页）");
-  expect(text).toContain("还没部署过 → 01234567.ba987654");
+  expect(text).toContain("dca12260.24451b0b → 01234567.ba987654");
   expect(text).toContain("部署到正式站（1 项）");
+});
+
+it("never offers NEXUS BUILD to production while it is off production", () => {
+  const html = nexusPanel({ app: "57.4.0" });
+  expect(html).not.toContain('data-testid="part-nexusbuild"');
 });

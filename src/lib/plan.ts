@@ -42,12 +42,18 @@ export function planOf(deployed?: Record<string, string>, next?: Record<string, 
  */
 export const PRODUCTION_PARTS = ["app", "auth", "website", "nexusbuild"] as const;
 
-/** What a production deploy would make each of its parts (S88): the preview's, as they run there. */
-export const productionNext = (preview?: Record<string, string>) =>
+/**
+ * What a production deploy would make each of its parts (S88): the preview's, as they run there. A standalone app's
+ * part (NEXUS BUILD) only while production runs it ([production]: its groups' deployed.json): one off production
+ * (CameywareServer's standalone.ts `production: false`, the owner, 2026-12-07: 「从正式站撤下」) is never offered, and
+ * an app's first production deploy, with its gateway and www route, is CameywareServer's by hand.
+ */
+export const productionNext = (preview?: Record<string, string>, production?: Record<string, string>) =>
   preview &&
   Object.fromEntries(
     PRODUCTION_PARTS.flatMap((k) => {
       const v = valueIn(preview, k);
+      if (k in JOINED && !valueIn(production, k)) return [];
       return v ? [[k, v]] : [];
     }),
   );

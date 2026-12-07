@@ -373,7 +373,7 @@ export function DeployPanel({
   const production = env === "production";
   // The plan (S84; production's, S88: the preview's images): the parts that moved are ticked again whenever which ones
   // moved changes.
-  const rows = planOf(deployed, production ? productionNext(from) : r?.parts);
+  const rows = planOf(deployed, production ? productionNext(from, deployed) : r?.parts);
   const moved = rows
     .filter((p) => p.changed)
     .map((p) => p.key)

@@ -29,6 +29,14 @@
 
 ## 更新记录
 
+### v0.17.2（2026-12-07）：正式站不再列出已撤下的 NEXUS BUILD
+
+- **部署（正式站）**：NEXUS BUILD 已经从正式站撤下（CameywareServer v1.34.0），但正式站的部署卡片仍把它列出来，标「有更新」并默认勾上，一部署就失败（`deploy:nexusbuild` 拒绝 `--production`）。现在：
+  - 监控服务把一个容器全部停止的分组算作「什么都没在跑」，NEXUS BUILD 正式站那组的旧部署记录（dca12260.24451b0b）不再算数；
+  - 正式站卡片只在正式站真的在跑某个独立 app 时才列出它。
+- 以后 NEXUS BUILD 重新上正式站：第一次在 CameywareServer 里手动部署（同时要加网关路由和 www 路由），之后就能在这里部署。
+- 验证：harness 全部通过（页面 55 项测试，`plan.test.ts`、`deploy.test.tsx` 改了断言；监控服务 `monitor.test.ts` 新增断言）。
+
 ### v0.17.1（2026-12-07）：GitHub 构建：一个仓库读不到不再挡住整页
 
 - **GitHub 构建**：以前只要一个仓库读不到（NexusBuilder 返回 404：只读令牌没有它的权限），整页就只剩一条红色错误。现在读不到的仓库单独列在一条黄色提示里，并说明怎样给令牌加上它，其他仓库的构建照常显示；全部读不到时才是整页的错误。令牌说明里的仓库改成现在监控的四个：cameyware_api、suanming、Cameyware、NexusBuilder。监控服务那边的改动在 cameyware_api 的 `services/build-monitor`。

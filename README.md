@@ -29,6 +29,11 @@
 
 ## 更新记录
 
+### v0.19.1（2026-12-07）：tsconfig 去掉已弃用的 baseUrl
+
+- 编辑器（TypeScript 6）在 `tsconfig.json` 上报错：`baseUrl` 已弃用，到 TypeScript 7 会失效。去掉 `baseUrl`，`paths` 改成相对路径 `"@/*": ["./src/*"]`（TypeScript 4.1 起 `paths` 不需要 `baseUrl`）。页面和测试的 `@/` 解析不变（测试的别名在 `vitest.config.ts` 里）。
+- 验证：类型检查、格式检查、59 项测试、`next build` 都通过。
+
 ### v0.19.0（2026-12-07）：关闭 / 开放服务
 
 - 主人：「给所有服务添加一个关闭服务功能……在正式站我们可以部署，但是不提前开放（暂时关闭）」（CameywareServer S2）。

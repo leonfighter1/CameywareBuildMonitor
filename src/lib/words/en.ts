@@ -113,6 +113,13 @@ export const en: Dict = {
     agent: "Server agent",
     nexusbuild: "NEXUS BUILD (API and web app)",
   },
+  kinds: {
+    app: { name: "App", line: "Apps: API, web app and admin" },
+    web: { name: "Website", line: "The company website, its backend and CMS" },
+    webapp: { name: "Web App", line: "Standalone web apps" },
+    api: { name: "Shared services", line: "Services every app shares" },
+    ops: { name: "Operations", line: "The build monitor and the server agent" },
+  },
   categories: { health: "Health checks", prep: "Prepare", app: "禄命秘解", nexusbuild: "NEXUS BUILD" },
   health: {
     online: "Online",

@@ -1,6 +1,7 @@
 "use client";
 import {
   Alert,
+  Box,
   Button,
   Card,
   Grid,
@@ -13,11 +14,21 @@ import {
   Title,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconGitCommit, IconPower, IconRocket, IconTerminal2 } from "@tabler/icons-react";
+import {
+  IconActivityHeartbeat,
+  IconAppWindow,
+  IconDeviceMobile,
+  IconGitCommit,
+  IconPower,
+  IconRocket,
+  IconServer2,
+  IconTerminal2,
+  IconWorld,
+} from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { authAsk, ops } from "@/lib/api";
-import { planOf, productionNext, type PlanRow } from "@/lib/plan";
+import { byKind, planOf, productionNext, type PartKind, type PlanRow } from "@/lib/plan";
 import type { Deploying, Device, Env, Head, Job, JobState, Overview } from "@/lib/types";
 import { wakeOf } from "@/lib/wake";
 import { partValue, type Words } from "@/lib/words";
@@ -25,7 +36,7 @@ import { JobBadge, ToneBadge } from "./bits";
 import { useWords } from "./lang";
 import { RecordsList } from "./records-list";
 import { problem, StopButton } from "./stop";
-import { TickGrid } from "./tick-grid";
+import { AllBox, TickGrid } from "./tick-grid";
 
 /**
  * Deploys from the page (禄命秘解's tech plan S83, the owner, 2026-11-27: 「增加从页面deploy的功能。而不是每次都要从VS里
@@ -144,16 +155,10 @@ function Plan({
   const w = useWords();
   const moved = rows.filter((p) => p.changed).map((p) => p.key);
   return (
-    <TickGrid
-      items={rows}
-      keyOf={(p) => p.key}
-      chosen={chosen}
-      {...(onChoose && { onChoose })}
-      testId="plan"
-      allTestId="plan-all"
-      itemTestId={(k) => `part-${k}`}
-      extra={
-        moved.length > 0 && (
+    <Stack gap="sm" data-testid="plan">
+      <Group justify="space-between" wrap="wrap" gap="xs">
+        <AllBox keys={rows.map((p) => p.key)} chosen={chosen} onChoose={onChoose} testId="plan-all" />
+        {moved.length > 0 && (
           <Button
             size="compact-xs"
             variant="subtle"
@@ -163,28 +168,105 @@ function Plan({
           >
             {w.deploy.onlyChanged(moved.length)}
           </Button>
-        )
-      }
-      label={(p) => (
-        <Group gap={6} wrap="wrap" component="span">
-          <Text size="sm" fw={600} component="span">
-            {w.partName(p.key)}
-          </Text>
-          {p.changed ? (
-            <ToneBadge tone="info">{w.deploy.changed}</ToneBadge>
-          ) : chosen.has(p.key) ? (
-            <ToneBadge tone="warning">{w.deploy.again}</ToneBadge>
-          ) : (
-            <ToneBadge tone="muted">{w.deploy.same}</ToneBadge>
-          )}
-          <Text size="xs" className="cy-mono" c="var(--t-text-secondary)" component="span">
-            {p.changed
-              ? `${p.running ? partValue(p.running) : w.deploy.never} → ${partValue(p.next)}`
-              : partValue(p.next)}
-          </Text>
+        )}
+      </Group>
+      {byKind(rows).map((g) => (
+        <KindParts key={g.kind} kind={g.kind} rows={g.rows} chosen={chosen} onChoose={onChoose} />
+      ))}
+    </Stack>
+  );
+}
+
+const KIND_ICONS = {
+  app: IconDeviceMobile,
+  web: IconWorld,
+  webapp: IconAppWindow,
+  api: IconServer2,
+  ops: IconActivityHeartbeat,
+} as const;
+
+/**
+ * A kind's parts (the owner, 2026-12-07: 「把服务归类……style可以参考检查一栏 但是有所区别」): as the 检查 card's repositories,
+ * a header with its own 全选, but always open, a strip of the accent at its left, its parts' boxes plain inside.
+ * [onChoose] gets every part ticked now (this kind's choice with the rest kept).
+ */
+function KindParts({
+  kind,
+  rows,
+  chosen,
+  onChoose,
+}: {
+  kind: PartKind;
+  rows: PlanRow[];
+  chosen: Set<string>;
+  onChoose?: ((keys: string[]) => void) | undefined;
+}) {
+  const w = useWords();
+  const Icon = KIND_ICONS[kind];
+  const mine = rows.map((p) => p.key);
+  const choose =
+    onChoose && ((keys: string[]) => onChoose([...[...chosen].filter((k) => !mine.includes(k)), ...keys]));
+  return (
+    <Box
+      data-testid={`kind-${kind}`}
+      px="md"
+      py="sm"
+      style={{
+        border: "1px solid var(--t-border)",
+        borderLeft: "3px solid var(--t-accent)",
+        borderRadius: "var(--mantine-radius-md)",
+      }}
+    >
+      <Group justify="space-between" wrap="wrap" gap="xs" mb="sm">
+        <Group gap="xs" wrap="nowrap" align="flex-start">
+          <Icon size={18} color="var(--t-accent)" style={{ flexShrink: 0, marginTop: 2 }} />
+          <Stack gap={0}>
+            <Text fw={700} fz="sm">
+              {w.kinds[kind].name}
+            </Text>
+            <Text size="xs" c="var(--t-text-secondary)">
+              {w.kinds[kind].line}
+            </Text>
+          </Stack>
         </Group>
+        <AllBox keys={mine} chosen={chosen} onChoose={choose} testId={`plan-all-${kind}`} />
+      </Group>
+      <TickGrid
+        items={rows}
+        keyOf={(p) => p.key}
+        chosen={chosen}
+        {...(choose && { onChoose: choose })}
+        head={false}
+        testId={`plan-${kind}`}
+        allTestId={`plan-all-${kind}`}
+        itemTestId={(k) => `part-${k}`}
+        label={(p) => <PartLabel p={p} chosen={chosen} />}
+      />
+    </Box>
+  );
+}
+
+/** A part's name, whether it moved (有更新, 重新部署 or 不变) and its value: running → next, or next alone. */
+function PartLabel({ p, chosen }: { p: PlanRow; chosen: Set<string> }) {
+  const w = useWords();
+  return (
+    <Group gap={6} wrap="wrap" component="span">
+      <Text size="sm" fw={600} component="span">
+        {w.partName(p.key)}
+      </Text>
+      {p.changed ? (
+        <ToneBadge tone="info">{w.deploy.changed}</ToneBadge>
+      ) : chosen.has(p.key) ? (
+        <ToneBadge tone="warning">{w.deploy.again}</ToneBadge>
+      ) : (
+        <ToneBadge tone="muted">{w.deploy.same}</ToneBadge>
       )}
-    />
+      <Text size="xs" className="cy-mono" c="var(--t-text-secondary)" component="span">
+        {p.changed
+          ? `${p.running ? partValue(p.running) : w.deploy.never} → ${partValue(p.next)}`
+          : partValue(p.next)}
+      </Text>
+    </Group>
   );
 }
 

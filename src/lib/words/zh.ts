@@ -104,6 +104,14 @@ export const zh = {
     agent: "服务器上的监听程序",
     nexusbuild: "NEXUS BUILD（接口和网页）",
   },
+  /** The parts' kinds on the deploy card (lib/plan.ts PART_KINDS, 2026-12-07): each one's name and what it holds. */
+  kinds: {
+    app: { name: "App", line: "应用：接口、网页版和管理后台" },
+    web: { name: "官网 Web", line: "公司官网、它的后端和 CMS" },
+    webapp: { name: "Web App", line: "独立的网页应用" },
+    api: { name: "公共服务", line: "各个应用共用的服务" },
+    ops: { name: "运维", line: "部署监控和服务器上的监听程序" },
+  },
   /** A deploy's categories that aren't a part's (S86), and the app's short name. */
   categories: { health: "健康检查", prep: "准备", app: "禄命秘解", nexusbuild: "NEXUS BUILD" },
   health: {

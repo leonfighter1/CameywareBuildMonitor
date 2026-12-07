@@ -1,7 +1,7 @@
 // The 部署 card's plan (S84; production's, S88): each part, what runs against what a deploy would make it.
 import { describe, expect, it } from "vitest";
-import { planOf, productionNext, valueIn } from "./plan";
-import { partValue } from "./words";
+import { byKind, PART_KINDS, planOf, productionNext, valueIn } from "./plan";
+import { PART_KEYS, partValue } from "./words";
 
 const preview = { app: "56.0.0", auth: "28b4a6a49b20", website: "28b4a6a49b20", cms: "0fe918211da5" };
 
@@ -59,5 +59,22 @@ describe("the plan", () => {
     expect(productionNext(running)).toEqual({ app: "57.4.0" });
     expect(partValue(`${api}.${web}`)).toBe("01234567.ba987654");
     expect(partValue("57.4.0")).toBe("57.4.0");
+  });
+});
+
+// The owner, 2026-12-07: 「把服务归类……app的就是app的，web的就是web的，webapp也要分开」.
+describe("the parts by kind", () => {
+  it("gives every part one kind", () => {
+    const kinded = Object.values(PART_KINDS).flat();
+    expect([...kinded].sort()).toEqual([...PART_KEYS].sort());
+  });
+  it("groups the rows in the kinds' order, leaving out a kind with none", () => {
+    const rows = planOf({}, { nexusbuild: "a.b", auth: "x", app: "1", site: "s", website: "w" });
+    expect(byKind(rows).map((g) => [g.kind, g.rows.map((r) => r.key)])).toEqual([
+      ["app", ["app"]],
+      ["web", ["site", "website"]],
+      ["webapp", ["nexusbuild"]],
+      ["api", ["auth"]],
+    ]);
   });
 });

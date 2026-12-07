@@ -29,6 +29,12 @@ it("ticks the parts that moved at first, with 全选's count and 只选有更新
   expect(text).toContain("有更新 56.0.0 → 57.0.0");
   expect(text).toContain("部署到预览站（1 项）");
   expect(html).toContain('data-testid="part-auth"');
+  // By kind (2026-12-07): 禄命秘解 under App, 账号服务 under 公共服务, each with its own 全选.
+  expect(html).toContain('data-testid="kind-app"');
+  expect(html).toContain('data-testid="kind-api"');
+  expect(html).not.toContain('data-testid="kind-web"');
+  expect(text).toContain("App 应用：接口、网页版和管理后台 全选（已选 1/1）");
+  expect(text).toContain("公共服务 各个应用共用的服务 全选（已选 0/1） 账号服务");
 });
 
 // NEXUS BUILD (2026-12-06: 「也需要更改build monitor，可以部署预览站和正式站」): a box of its own on production's tab, from

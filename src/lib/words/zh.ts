@@ -67,6 +67,7 @@ export const zh = {
     auth: "账号服务",
     website: "公司官网",
     cms: "网站内容管理",
+    nexusbuild: "NEXUS BUILD",
     tunnel: "Cloudflare 隧道",
     other: "其他",
   },
@@ -74,6 +75,8 @@ export const zh = {
     "lumingmijie-app-preview": "禄命秘解 App 组",
     "lumingmijie-app-production": "禄命秘解 App 组",
     "cameyware-web-preview": "官网组",
+    "nexusbuild-app-preview": "NEXUS BUILD 组",
+    "nexusbuild-app-production": "NEXUS BUILD 组",
   },
   /** A service by what it is: its group's kind (app or web) tells 网页版 from 官网. */
   webServices: { web: "官网网页", api: "官网后端", cms: "CMS 编辑器", cmsapi: "CMS 后端", tunnel: "隧道" },
@@ -83,6 +86,10 @@ export const zh = {
     auth: "账号服务",
     database: "数据库",
     tunnel: "隧道",
+    "nexusbuild-api": "NEXUS BUILD 接口",
+    "nexusbuild-worker": "NEXUS BUILD 定时任务",
+    "nexusbuild-web": "NEXUS BUILD 网页",
+    "nexusbuild-db": "NEXUS BUILD 数据库",
   },
   /** The preview's parts (S84: CameywareServer scripts/parts.ts), in PART_KEYS' order. */
   parts: {
@@ -95,9 +102,10 @@ export const zh = {
     monitor: "部署监控后端",
     page: "部署监控网页",
     agent: "服务器上的监听程序",
+    nexusbuild: "NEXUS BUILD（接口和网页）",
   },
   /** A deploy's categories that aren't a part's (S86), and the app's short name. */
-  categories: { health: "健康检查", prep: "准备", app: "禄命秘解" },
+  categories: { health: "健康检查", prep: "准备", app: "禄命秘解", nexusbuild: "NEXUS BUILD" },
   health: {
     online: "在线",
     starting: "启动中",

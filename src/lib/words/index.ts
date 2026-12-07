@@ -12,7 +12,10 @@ import { type Dict, zh } from "./zh";
 export type Lang = "zh" | "en";
 export const LANGS: readonly Lang[] = ["zh", "en"];
 
-/** The preview's parts' keys (S84: CameywareServer scripts/parts.ts, deployed.json's keys), in the order a deploy takes them. */
+/**
+ * The preview's parts' keys (S84: CameywareServer scripts/parts.ts, deployed.json's keys), in the order a deploy takes
+ * them; last, the standalone apps' (2026-12-06: NEXUS BUILD, deployed by its own script after the rest).
+ */
 export const PART_KEYS = [
   "app",
   "auth",
@@ -23,10 +26,15 @@ export const PART_KEYS = [
   "monitor",
   "page",
   "agent",
+  "nexusbuild",
 ] as const;
 
-/** A part's value as read: a version as it is, a commit by its first 8. */
-export const partValue = (v: string) => (/^[0-9a-f]{12,}$/.test(v) ? v.slice(0, 8) : v);
+/** A part's value as read: a version as it is, a commit by its first 8 (NEXUS BUILD's two images' tags, each). */
+export const partValue = (v: string) =>
+  v
+    .split(".")
+    .map((x) => (/^[0-9a-f]{12,}$/.test(x) ? x.slice(0, 8) : x))
+    .join(".");
 
 export function bytes(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)} GB`;

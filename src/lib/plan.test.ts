@@ -1,6 +1,7 @@
 // The 部署 card's plan (S84; production's, S88): each part, what runs against what a deploy would make it.
 import { describe, expect, it } from "vitest";
-import { planOf, productionNext } from "./plan";
+import { planOf, productionNext, valueIn } from "./plan";
+import { partValue } from "./words";
 
 const preview = { app: "56.0.0", auth: "28b4a6a49b20", website: "28b4a6a49b20", cms: "0fe918211da5" };
 
@@ -27,5 +28,29 @@ describe("the plan", () => {
       productionNext(preview),
     );
     expect(rows.filter((r) => r.changed).map((r) => r.key)).toEqual(["app"]);
+  });
+
+  it("reads NEXUS BUILD's value as its two images' tags, on the preview and from it on production (2026-12-06)", () => {
+    const api = "0123456789ab";
+    const web = "ba9876543210";
+    const running = { nexusbuild: "ffffffffffff", nexusbuildApi: api, nexusbuildWeb: web, app: "57.4.0" };
+    expect(valueIn(running, "nexusbuild")).toBe(`${api}.${web}`);
+    expect(valueIn({ nexusbuildApi: api }, "nexusbuild")).toBeUndefined();
+    expect(valueIn(running, "app")).toBe("57.4.0");
+    // The runner's next value is the same join: unchanged when the images are.
+    expect(planOf(running, { app: "57.4.0", nexusbuild: `${api}.${web}` })).toEqual([
+      { key: "app", running: "57.4.0", next: "57.4.0", changed: false },
+      { key: "nexusbuild", running: `${api}.${web}`, next: `${api}.${web}`, changed: false },
+    ]);
+    // Last in the plan, after every deploy:preview part; new where it never ran.
+    expect(planOf({}, { nexusbuild: `${api}.${web}`, agent: "a" }).map((r) => [r.key, r.changed])).toEqual([
+      ["agent", true],
+      ["nexusbuild", true],
+    ]);
+    // Production takes the preview's images.
+    expect(productionNext(running)).toEqual({ app: "57.4.0", nexusbuild: `${api}.${web}` });
+    expect(planOf({}, productionNext(running)).map((r) => r.key)).toEqual(["app", "nexusbuild"]);
+    expect(partValue(`${api}.${web}`)).toBe("01234567.ba987654");
+    expect(partValue("57.4.0")).toBe("57.4.0");
   });
 });

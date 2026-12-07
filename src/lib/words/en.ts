@@ -72,6 +72,7 @@ export const en: Dict = {
     auth: "Accounts",
     website: "Company website",
     cms: "Website CMS",
+    nexusbuild: "NEXUS BUILD",
     tunnel: "Cloudflare tunnel",
     other: "Other",
   },
@@ -79,6 +80,8 @@ export const en: Dict = {
     "lumingmijie-app-preview": "禄命秘解 app group",
     "lumingmijie-app-production": "禄命秘解 app group",
     "cameyware-web-preview": "Website group",
+    "nexusbuild-app-preview": "NEXUS BUILD group",
+    "nexusbuild-app-production": "NEXUS BUILD group",
   },
   webServices: {
     web: "Website pages",
@@ -93,6 +96,10 @@ export const en: Dict = {
     auth: "Accounts service",
     database: "Database",
     tunnel: "Tunnel",
+    "nexusbuild-api": "NEXUS BUILD API",
+    "nexusbuild-worker": "NEXUS BUILD worker",
+    "nexusbuild-web": "NEXUS BUILD web app",
+    "nexusbuild-db": "NEXUS BUILD database",
   },
   parts: {
     app: "禄命秘解 (API, web app and admin)",
@@ -104,8 +111,9 @@ export const en: Dict = {
     monitor: "Monitor backend",
     page: "Monitor page",
     agent: "Server agent",
+    nexusbuild: "NEXUS BUILD (API and web app)",
   },
-  categories: { health: "Health checks", prep: "Prepare", app: "禄命秘解" },
+  categories: { health: "Health checks", prep: "Prepare", app: "禄命秘解", nexusbuild: "NEXUS BUILD" },
   health: {
     online: "Online",
     starting: "Starting",

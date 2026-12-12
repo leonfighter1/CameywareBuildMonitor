@@ -163,6 +163,8 @@ export interface Runner {
   checks?: boolean;
   /** 关闭服务 (S2): the services a site can close, those asking a second confirmation; none: it can't switch them. */
   services?: { all: string[]; critical: string[] };
+  /** Whether Docker runs on its computer (CameywareServer rule 43: the preview's images are built there); none: a runner from before. */
+  docker?: boolean;
 }
 
 export interface Job {

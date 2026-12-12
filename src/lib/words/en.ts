@@ -266,6 +266,8 @@ export const en: Dict = {
     confirm: "Type 正式站 to confirm.",
     notStoppable: "Already ended, or nothing to stop on the deploying computer.",
     runnerOnline: "The deploying computer is already online; no need to wake it.",
+    dockerOff:
+      "Docker isn't running on the deploying computer: open Docker Desktop first, then deploy the preview.",
   },
   wake: {
     button: "Wake the deploying computer",
@@ -291,6 +293,8 @@ export const en: Dict = {
       checkBusy:
         "A check is running: one deploy or check at a time. Wait for it, or stop it on the Checks tab.",
       going: "Deploying: the progress is below, where you can stop it. One deploy at a time.",
+      dockerOff: (machine: string) =>
+        `Docker isn't running on the deploying computer (${machine}): open Docker Desktop there and wait for it to start, then deploy the preview. The preview's images are built on that computer; production isn't affected.`,
       none: "Tick at least one part to deploy.",
       same: (e: Env) =>
         e === "production"

@@ -17,6 +17,7 @@ import { useDisclosure } from "@mantine/hooks";
 import {
   IconActivityHeartbeat,
   IconAppWindow,
+  IconBrandDocker,
   IconDeviceMobile,
   IconGitCommit,
   IconPower,
@@ -485,9 +486,12 @@ export function DeployPanel({
       void qc.invalidateQueries({ queryKey: ["jobs"] });
     },
   });
+  // The preview's images are built on the deploying computer: no deploy while its Docker is off (CameywareServer rule 43).
+  const dockerOff = env === "preview" && d.online && r?.docker === false;
   const reason =
     whyNot(env, d, w) ??
     (going ? w.deploy.why.going : undefined) ??
+    (dockerOff ? w.deploy.why.dockerOff(r!.machine) : undefined) ??
     (rows.length > 0 && picked.length === 0
       ? moved
         ? w.deploy.why.none
@@ -517,6 +521,11 @@ export function DeployPanel({
               </Group>
               <ClosedNow closed={closed} />
               {!d.online && <Wake d={d} now={now} />}
+              {dockerOff && (
+                <Alert color="yellow" icon={<IconBrandDocker size={18} />} data-testid="docker-off" maw={560}>
+                  {w.deploy.why.dockerOff(r!.machine)}
+                </Alert>
+              )}
             </Stack>
             <Stack gap={4} align="flex-end" maw={520}>
               <Group gap="xs" justify="flex-end" wrap="wrap">

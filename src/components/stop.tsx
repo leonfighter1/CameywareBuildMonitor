@@ -23,6 +23,7 @@ export function problem(e: unknown, w: Words = WORDS.zh): string {
   if (e.code === "confirm") return p.confirm;
   if (e.code === "not_stoppable") return p.notStoppable;
   if (e.code === "runner_online") return p.runnerOnline;
+  if (e.code === "docker_off") return p.dockerOff;
   return e.message;
 }
 

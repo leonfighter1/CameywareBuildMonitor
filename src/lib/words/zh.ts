@@ -250,6 +250,7 @@ export const zh = {
     confirm: "请输入「正式站」确认。",
     notStoppable: "已经结束，或者部署电脑上没有可以停止的进程。",
     runnerOnline: "部署电脑已经在线，不用唤醒。",
+    dockerOff: "部署电脑的 Docker 没有运行：请先打开 Docker Desktop，再部署预览站。",
   },
   /** 唤醒部署电脑 (WP92.8, WP92.10): what the 部署 card says of the last wake. */
   wake: {
@@ -271,6 +272,8 @@ export const zh = {
       envBusy: (env: Env) => `${ENV[env]}的部署正在进行：一次只能一个。`,
       checkBusy: "检查正在进行：部署和检查一次只能一个，等它结束或在「检查」页签停止它。",
       going: "正在部署：进度在下面，可以在那里停止。一次只能一个部署。",
+      dockerOff: (machine: string) =>
+        `部署电脑（${machine}）的 Docker 没有运行：请先在那台电脑上打开 Docker Desktop，等它启动好再部署预览站。预览站的镜像在部署电脑上构建；正式站不受影响。`,
       none: "至少勾选一项要部署的部分。",
       same: (env: Env): string =>
         env === "production"

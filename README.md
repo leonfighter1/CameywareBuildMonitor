@@ -29,6 +29,12 @@
 
 ## 更新记录
 
+### v0.20.0（2026-12-11）：部署电脑的 Docker 没打开时提示先打开
+
+- 你要的（2026-12-11）：「增加一个 提示 要求docker打开后才能进行部署」。预览站的镜像在部署电脑上构建，那台电脑的 Docker Desktop 没运行时部署会失败（CameywareServer 规则 43）。
+- 预览站的「部署」卡片：runner 报告 Docker 没在运行时，显示黄色提示「部署电脑（电脑名）的 Docker 没有运行：请先在那台电脑上打开 Docker Desktop，等它启动好再部署预览站」，「部署到预览站」按钮不可按，按钮下也写着原因。Docker 打开后约 30 秒内提示消失、按钮恢复。正式站不受影响。后端拒绝时（409 `docker_off`）也显示同样的意思。简体中文和英文都有。
+- 验证：lint、类型检查、61 项测试（`deploy.test.tsx` 新增两项）、audit 都通过。
+
 ### v0.19.1（2026-12-07）：tsconfig 去掉已弃用的 baseUrl
 
 - 编辑器（TypeScript 6）在 `tsconfig.json` 上报错：`baseUrl` 已弃用，到 TypeScript 7 会失效。去掉 `baseUrl`，`paths` 改成相对路径 `"@/*": ["./src/*"]`（TypeScript 4.1 起 `paths` 不需要 `baseUrl`）。页面和测试的 `@/` 解析不变（测试的别名在 `vitest.config.ts` 里）。

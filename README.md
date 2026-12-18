@@ -29,6 +29,11 @@
 
 ## 更新记录
 
+### v0.20.1（2026-12-18）：地址表加入 NEXUS BUILD（NEXUS BUILD WP9.3）
+
+- **地址表**：`npm run sync` 取回的 `src/generated/addresses.json` 的应用表多了 NEXUS BUILD（`nexusbuild`），禄命秘解的英文名也补成 “Luming Mijie”（禄命秘解 v58.0.0 起就是这样，上次没有同步）。页面和功能都不变。
+- 验证：lint、测试、构建。
+
 ### v0.20.0（2026-12-11）：部署电脑的 Docker 没打开时提示先打开
 
 - 你要的（2026-12-11）：「增加一个 提示 要求docker打开后才能进行部署」。预览站的镜像在部署电脑上构建，那台电脑的 Docker Desktop 没运行时部署会失败（CameywareServer 规则 43）。

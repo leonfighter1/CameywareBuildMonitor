@@ -16,7 +16,12 @@
     "lumingmijie": {
       "path": "/app/lumingmijie",
       "page": "/works/lumingmijie/",
-      "name": { "zh-Hans": "禄命秘解", "zh-Hant": "祿命秘解", "en": "禄命秘解" }
+      "name": { "zh-Hans": "禄命秘解", "zh-Hant": "祿命秘解", "en": "Luming Mijie" }
+    },
+    "nexusbuild": {
+      "path": "/app/nexusbuild",
+      "page": "/works/nexusbuild/",
+      "name": { "zh-Hans": "NEXUS BUILD", "zh-Hant": "NEXUS BUILD", "en": "NEXUS BUILD" }
     }
   },
   "local": {

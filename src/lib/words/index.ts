@@ -14,7 +14,8 @@ export const LANGS: readonly Lang[] = ["zh", "en"];
 
 /**
  * The preview's parts' keys (S84: CameywareServer scripts/parts.ts, deployed.json's keys), in the order a deploy takes
- * them; last, the standalone apps' (2026-12-06: NEXUS BUILD, deployed by its own script after the rest).
+ * them; last, the standalone apps' (2026-12-06: NEXUS BUILD; 2026-12-22: LeeYonge Atelier), each deployed by its own
+ * script after the rest.
  */
 export const PART_KEYS = [
   "app",
@@ -27,9 +28,10 @@ export const PART_KEYS = [
   "page",
   "agent",
   "nexusbuild",
+  "leeyonge",
 ] as const;
 
-/** A part's value as read: a version as it is, a commit by its first 8 (NEXUS BUILD's two images' tags, each). */
+/** A part's value as read: a version as it is, a commit by its first 8 (a standalone app's two images' tags, each). */
 export const partValue = (v: string) =>
   v
     .split(".")

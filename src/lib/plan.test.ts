@@ -60,6 +60,31 @@ describe("the plan", () => {
     expect(partValue(`${api}.${web}`)).toBe("01234567.ba987654");
     expect(partValue("57.4.0")).toBe("57.4.0");
   });
+
+  it("reads LeeYonge's value as its two images' tags, last in the plan, and offers production none until it runs there (2026-12-22)", () => {
+    const api = "cccccccccccc";
+    const web = "dddddddddddd";
+    const preview = {
+      leeyonge: "ffffffffffff",
+      leeyongeApi: api,
+      leeyongeWeb: web,
+      nexusbuildApi: "a",
+      nexusbuildWeb: "b",
+    };
+    expect(valueIn(preview, "leeyonge")).toBe(`${api}.${web}`);
+    expect(valueIn({ leeyongeWeb: web }, "leeyonge")).toBeUndefined();
+    expect(planOf(preview, { leeyonge: `${api}.${web}`, nexusbuild: "a.b", app: "1" })).toEqual([
+      { key: "app", next: "1", changed: true },
+      { key: "nexusbuild", running: "a.b", next: "a.b", changed: false },
+      { key: "leeyonge", running: `${api}.${web}`, next: `${api}.${web}`, changed: false },
+    ]);
+    // Not on production yet (its WP2.12, on the owner's word): never offered there; once production runs it, as NEXUS
+    // BUILD's.
+    expect(productionNext(preview, {})).toEqual({});
+    expect(productionNext(preview, { leeyongeApi: "000000000000", leeyongeWeb: "111111111111" })).toEqual({
+      leeyonge: `${api}.${web}`,
+    });
+  });
 });
 
 // The owner, 2026-12-07: 「把服务归类……app的就是app的，web的就是web的，webapp也要分开」.
@@ -69,11 +94,14 @@ describe("the parts by kind", () => {
     expect([...kinded].sort()).toEqual([...PART_KEYS].sort());
   });
   it("groups the rows in the kinds' order, leaving out a kind with none", () => {
-    const rows = planOf({}, { nexusbuild: "a.b", auth: "x", app: "1", site: "s", website: "w" });
+    const rows = planOf(
+      {},
+      { leeyonge: "c.d", nexusbuild: "a.b", auth: "x", app: "1", site: "s", website: "w" },
+    );
     expect(byKind(rows).map((g) => [g.kind, g.rows.map((r) => r.key)])).toEqual([
       ["app", ["app"]],
       ["web", ["site", "website"]],
-      ["webapp", ["nexusbuild"]],
+      ["webapp", ["nexusbuild", "leeyonge"]],
       ["api", ["auth"]],
     ]);
   });

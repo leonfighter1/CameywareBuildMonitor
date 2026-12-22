@@ -73,6 +73,7 @@ export const en: Dict = {
     website: "Company website",
     cms: "Website CMS",
     nexusbuild: "NEXUS BUILD",
+    leeyonge: "LeeYonge Atelier",
     tunnel: "Cloudflare tunnel",
     other: "Other",
   },
@@ -82,6 +83,8 @@ export const en: Dict = {
     "cameyware-web-preview": "Website group",
     "nexusbuild-app-preview": "NEXUS BUILD group",
     "nexusbuild-app-production": "NEXUS BUILD group",
+    "leeyonge-app-preview": "LeeYonge Atelier group",
+    "leeyonge-app-production": "LeeYonge Atelier group",
   },
   webServices: {
     web: "Website pages",
@@ -100,6 +103,9 @@ export const en: Dict = {
     "nexusbuild-worker": "NEXUS BUILD worker",
     "nexusbuild-web": "NEXUS BUILD web app",
     "nexusbuild-db": "NEXUS BUILD database",
+    "leeyonge-api": "LeeYonge API",
+    "leeyonge-web": "LeeYonge website",
+    "leeyonge-db": "LeeYonge database",
   },
   parts: {
     app: "禄命秘解 (API, web app and admin)",
@@ -112,6 +118,7 @@ export const en: Dict = {
     page: "Monitor page",
     agent: "Server agent",
     nexusbuild: "NEXUS BUILD (API and web app)",
+    leeyonge: "LeeYonge Atelier (API and website)",
   },
   switches: {
     button: "Close / open services…",
@@ -121,6 +128,7 @@ export const en: Dict = {
     names: {
       lumingmijie: "禄命秘解",
       nexusbuild: "NEXUS BUILD",
+      leeyonge: "LeeYonge Atelier",
       auth: "Accounts service",
       website: "Website backend",
     },
@@ -144,7 +152,13 @@ export const en: Dict = {
     api: { name: "Shared services", line: "Services every app shares" },
     ops: { name: "Operations", line: "The build monitor and the server agent" },
   },
-  categories: { health: "Health checks", prep: "Prepare", app: "禄命秘解", nexusbuild: "NEXUS BUILD" },
+  categories: {
+    health: "Health checks",
+    prep: "Prepare",
+    app: "禄命秘解",
+    nexusbuild: "NEXUS BUILD",
+    leeyonge: "LeeYonge Atelier",
+  },
   health: {
     online: "Online",
     starting: "Starting",

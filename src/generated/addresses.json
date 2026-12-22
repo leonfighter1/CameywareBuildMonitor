@@ -1,5 +1,5 @@
 {
-  "_readme": "Every address the code uses, in one place (owner, 2026-11-14): the company's sites, its apps (apps: each by its slug, its own path, its page on the website without a language, its name in each language; 禄命秘解 S92 WP92.5), this computer's dev servers, the outside services, the default mail senders. The server and the scripts read it (src/addresses); npm run sync:app writes it into the app and the 管理后台 (app/lib/generated/addresses.dart); the website's npm run sync copies it (src/generated/addresses.json), and so does the website CMS's (C:\\CameywareCorpApps\\website\\OfficialWebsiteCMS, src/generated/addresses.json: its two addresses and ports). Change a value here, then run both syncs. An environment variable or a --dart-define still wins where one is named. Not here: code that tells an address apart (loopback checks), throwaway test data, and packages/store/docker-compose.yml's Postgres port (compose can't read this file: keep it equal to local.postgresPort).",
+  "_readme": "Every address the code uses, in one place (owner, 2026-11-14): the company's sites, its apps (apps: each by its slug, its own path, its page on the website without a language, its name in each language; 禄命秘解 S92 WP92.5), the standalone apps (standalone: apps outside the apps map's accounts, each by its slug, its path and its own domain once it has one (null until then); CameywareServer's scripts/standalone.ts routes them, and siteOf derives each one's site URL, base path, API path and indexing per environment; one that gains company accounts moves to apps; LeeYonge Atelier's D4), this computer's dev servers (a standalone app's as local.<slug>ApiPort and local.<slug>WebPort), the outside services, the default mail senders. The server and the scripts read it (src/addresses); npm run sync:app writes it into the app and the 管理后台 (app/lib/generated/addresses.dart); the website's npm run sync copies it (src/generated/addresses.json), and so does the website CMS's (C:\\CameywareCorpApps\\website\\OfficialWebsiteCMS, src/generated/addresses.json: its two addresses and ports). Change a value here, then run every sync packages/config/README.md lists under Copies (lumingApp's sync:app, the website's, the CMS's, the build monitor's, NexusBuilder's and leeyongeweb's npm run sync). An environment variable or a --dart-define still wins where one is named. Not here: code that tells an address apart (loopback checks), throwaway test data, and packages/store/docker-compose.yml's Postgres port (compose can't read this file: keep it equal to local.postgresPort).",
   "company": {
     "site": "https://www.cameyware.com",
     "preview": "https://preview.cameyware.com",
@@ -24,6 +24,9 @@
       "name": { "zh-Hans": "NEXUS BUILD", "zh-Hant": "NEXUS BUILD", "en": "NEXUS BUILD" }
     }
   },
+  "standalone": {
+    "leeyonge": { "path": "/app/leeyonge", "domain": null }
+  },
   "local": {
     "host": "127.0.0.1",
     "lanHost": "0.0.0.0",
@@ -35,7 +38,9 @@
     "cmsPreviewPort": 8791,
     "websiteApiPort": 8802,
     "cmsApiPort": 8803,
-    "authPort": 8804
+    "authPort": 8804,
+    "leeyongeApiPort": 8820,
+    "leeyongeWebPort": 3020
   },
   "services": {
     "resendEmails": "https://api.resend.com/emails",

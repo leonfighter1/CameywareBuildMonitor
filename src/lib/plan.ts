@@ -9,10 +9,14 @@ export interface PlanRow {
 }
 
 /**
- * The parts whose value is several of deployed.json's keys joined by "." (2026-12-06: NEXUS BUILD's two images' tags,
- * as CameywareServer's runner says its next value: scripts/parts.ts nextStandalone).
+ * The parts whose value is several of deployed.json's keys joined by "." (the standalone apps' two images' tags, as
+ * CameywareServer's runner says their next value: scripts/parts.ts nextStandalone; 2026-12-06 NEXUS BUILD, 2026-12-22
+ * LeeYonge Atelier, its S2 WP2.11).
  */
-const JOINED: Record<string, readonly string[]> = { nexusbuild: ["nexusbuildApi", "nexusbuildWeb"] };
+const JOINED: Record<string, readonly string[]> = {
+  nexusbuild: ["nexusbuildApi", "nexusbuildWeb"],
+  leeyonge: ["leeyongeApi", "leeyongeWeb"],
+};
 
 /** [key]'s value in [deployed] (its groups' deployed.json): its own key's, or its joined keys' when each is there. */
 export function valueIn(deployed: Record<string, string> | undefined, key: string): string | undefined {
@@ -39,12 +43,12 @@ export function planOf(deployed?: Record<string, string>, next?: Record<string, 
 /**
  * The parts by kind, in the order the deploy card shows them (the owner, 2026-12-07: 「把服务归类，现在都挤在一起，app的就是
  * app的，web的就是web的，webapp也要分开」), as C:\CameywareCorpApps keeps the code: app (禄命秘解), website (官网 and its
- * CMS), webapp (NEXUS BUILD), api (the services every app shares), ops (the build monitor).
+ * CMS), webapp (NEXUS BUILD, LeeYonge), api (the services every app shares), ops (the build monitor).
  */
 export const PART_KINDS = {
   app: ["app"],
   web: ["site", "website", "cms", "cmsapi"],
-  webapp: ["nexusbuild"],
+  webapp: ["nexusbuild", "leeyonge"],
   api: ["auth"],
   ops: ["monitor", "page", "agent"],
 } as const satisfies Record<string, readonly (typeof PART_KEYS)[number][]>;
@@ -62,9 +66,10 @@ export function byKind(rows: readonly PlanRow[]): { kind: PartKind; rows: PlanRo
 
 /**
  * Production's parts (CameywareServer's scripts/deploy.ts): it takes the preview's images and builds nothing; NEXUS
- * BUILD's too (its deploy:nexusbuild --production, 2026-12-06).
+ * BUILD's too (its deploy:nexusbuild --production, 2026-12-06), and LeeYonge's once production runs it (its WP2.12,
+ * on the owner's word; until then never offered, below).
  */
-export const PRODUCTION_PARTS = ["app", "auth", "website", "nexusbuild"] as const;
+export const PRODUCTION_PARTS = ["app", "auth", "website", "nexusbuild", "leeyonge"] as const;
 
 /**
  * What a production deploy would make each of its parts (S88): the preview's, as they run there. A standalone app's

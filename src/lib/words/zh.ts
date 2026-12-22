@@ -68,6 +68,7 @@ export const zh = {
     website: "公司官网",
     cms: "网站内容管理",
     nexusbuild: "NEXUS BUILD",
+    leeyonge: "LeeYonge Atelier",
     tunnel: "Cloudflare 隧道",
     other: "其他",
   },
@@ -77,6 +78,8 @@ export const zh = {
     "cameyware-web-preview": "官网组",
     "nexusbuild-app-preview": "NEXUS BUILD 组",
     "nexusbuild-app-production": "NEXUS BUILD 组",
+    "leeyonge-app-preview": "LeeYonge Atelier 组",
+    "leeyonge-app-production": "LeeYonge Atelier 组",
   },
   /** A service by what it is: its group's kind (app or web) tells 网页版 from 官网. */
   webServices: { web: "官网网页", api: "官网后端", cms: "CMS 编辑器", cmsapi: "CMS 后端", tunnel: "隧道" },
@@ -90,6 +93,9 @@ export const zh = {
     "nexusbuild-worker": "NEXUS BUILD 定时任务",
     "nexusbuild-web": "NEXUS BUILD 网页",
     "nexusbuild-db": "NEXUS BUILD 数据库",
+    "leeyonge-api": "LeeYonge 接口",
+    "leeyonge-web": "LeeYonge 网站",
+    "leeyonge-db": "LeeYonge 数据库",
   },
   /** The preview's parts (S84: CameywareServer scripts/parts.ts), in PART_KEYS' order. */
   parts: {
@@ -103,6 +109,7 @@ export const zh = {
     page: "部署监控网页",
     agent: "服务器上的监听程序",
     nexusbuild: "NEXUS BUILD（接口和网页）",
+    leeyonge: "LeeYonge Atelier（接口和网站）",
   },
   /** 关闭服务 (CameywareServer S2): a service deployed but not open. */
   switches: {
@@ -110,7 +117,13 @@ export const zh = {
     title: (env: Env) => `${ENV[env]}：关闭或开放服务`,
     intro:
       "关闭后，服务照常运行、照常部署，只是不对外开放：接口返回「当前服务已关闭」，网页显示「该服务暂时关闭」；健康检查和支付、邮件回调不受影响。开放后立即恢复，不用重新部署。",
-    names: { lumingmijie: "禄命秘解", nexusbuild: "NEXUS BUILD", auth: "账号服务", website: "官网后端" },
+    names: {
+      lumingmijie: "禄命秘解",
+      nexusbuild: "NEXUS BUILD",
+      leeyonge: "LeeYonge Atelier",
+      auth: "账号服务",
+      website: "官网后端",
+    },
     open: "开放中",
     closed: "已关闭",
     close: "关闭",
@@ -134,7 +147,13 @@ export const zh = {
     ops: { name: "运维", line: "部署监控和服务器上的监听程序" },
   },
   /** A deploy's categories that aren't a part's (S86), and the app's short name. */
-  categories: { health: "健康检查", prep: "准备", app: "禄命秘解", nexusbuild: "NEXUS BUILD" },
+  categories: {
+    health: "健康检查",
+    prep: "准备",
+    app: "禄命秘解",
+    nexusbuild: "NEXUS BUILD",
+    leeyonge: "LeeYonge Atelier",
+  },
   health: {
     online: "在线",
     starting: "启动中",

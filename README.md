@@ -29,6 +29,13 @@
 
 ## 更新记录
 
+### v0.21.0（2026-12-22）：页面认识 LeeYonge Atelier（LeeYonge WP2.11）
+
+- **部署卡片**：LeeYonge Atelier 是一个部分，排在 NEXUS BUILD 后面，归在 Web App 一类；它的值是两个镜像的标签（`deployed.json` 的 `leeyongeApi` 和 `leeyongeWeb`）。正式站还没有运行它时，不提供它的正式站部署。
+- **文字**（中文和英文）：LeeYonge 的项目、分组、接口、网站、数据库、部署圆盘和关闭服务里的名字。
+- **地址表**：`npm run sync` 取回的 `src/generated/addresses.json` 多了独立应用表（`standalone`，LeeYonge 的 `/app/leeyonge`，域名暂为空）和本机端口 `leeyongeApiPort` 8820、`leeyongeWebPort` 3020，说明文字也随之更新。
+- 验证：lint、测试。
+
 ### v0.20.1（2026-12-18）：地址表加入 NEXUS BUILD（NEXUS BUILD WP9.3）
 
 - **地址表**：`npm run sync` 取回的 `src/generated/addresses.json` 的应用表多了 NEXUS BUILD（`nexusbuild`），禄命秘解的英文名也补成 “Luming Mijie”（禄命秘解 v58.0.0 起就是这样，上次没有同步）。页面和功能都不变。

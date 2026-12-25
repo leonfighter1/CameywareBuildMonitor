@@ -29,6 +29,11 @@
 
 ## 更新记录
 
+### v0.21.1（2026-12-25）：地址表加入上海麗揚高級定制（LeeYonge WP5.1，cameyware_api v58.1.3）
+
+- **地址表**：`npm run sync` 取回的 `src/generated/addresses.json` 的应用表多了上海麗揚高級定制（`leeyonge`，`/app/leeyonge`），独立应用表里 LeeYonge 只留域名（暂为空），它的地址改由应用表记录，说明文字也随之更新。页面和功能都不变。
+- 验证：lint、测试、构建。
+
 ### v0.21.0（2026-12-22）：页面认识 LeeYonge Atelier（LeeYonge WP2.11）
 
 - **部署卡片**：LeeYonge Atelier 是一个部分，排在 NEXUS BUILD 后面，归在 Web App 一类；它的值是两个镜像的标签（`deployed.json` 的 `leeyongeApi` 和 `leeyongeWeb`）。正式站还没有运行它时，不提供它的正式站部署。
